@@ -87,6 +87,8 @@
   .paper table.sigtable{border:none}
   .paper table.sigtable td{border:none;width:50%;vertical-align:top;padding:2px 12px 2px 0;font-size:14px}
   .paper table.sigtable p{margin:1px 0;text-align:left}
+  .paper table.playout,.paper table.playout td{border:none;margin:0}
+  .paper table.playout>tbody>tr>td,.paper table.playout>tfoot>tr>td{padding:0}
   .busy{opacity:.5;pointer-events:none}
   .genbar .genrow{display:flex;gap:8px}
   /* ===== печать / сохранение в PDF ===== */
@@ -106,7 +108,9 @@
     .paper .pb{visibility:hidden;height:0;margin:0;border:none;break-after:page;page-break-after:always}
     .paper .ftr{margin:0!important;border:none!important;padding:0!important}
     .paper .ftrhint{display:none}
-    .paper .ftrsig{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #999;padding-top:5px}
+    .paper .playout>tbody>tr{break-inside:auto}
+    .paper .playout>tbody>tr>td,.paper .playout>tfoot>tr>td{font-size:11pt;padding:0}
+    .paper .ftrsig{background:#fff;border-top:1px solid #999;padding-top:5px}
     .paper .ftrsig p{font-size:8pt!important}
   }
 </style>
@@ -186,7 +190,7 @@
       <label>Наименование в реквизитах / приложениях</label>
       <input id="cliName2" placeholder="ИП Андон Людмила Викторовна">
       <label>Реквизиты (блок «Заказчик»)</label>
-      <textarea id="cliReq" rows="8" placeholder="Юридический адрес: …&#10;ИНН …&#10;ОГРНИП …&#10;Р/с …&#10;Банк: …&#10;К/с …&#10;БИК …"></textarea>
+      <textarea id="cliReq" rows="8"></textarea>
       <label>Подпись</label><input id="cliSign" placeholder="/Л.В. Андон/">
     </div>
 
@@ -407,7 +411,7 @@ function newTz(preset){
   const svc=preset==='screen'?'screen':'stend';
   const t={appNum:'', appDate:new Date().toISOString().slice(0,10), svc:svc, service:SERVICE_TXT[svc], districts:[], screensSel:[], object:'', qty:'',
     formatsReg:[], formatsSouth:[], sizeLabel:svc==='screen'?'Размер макета (рх):':'Размер макета (мм):', size:svc==='screen'?'1920 х 1080':'',
-    macetDate:'', place:PLACE_OPTS[0], shows:'720', installGroups:[], installMonths:{}, sum:'', payDate:''};
+    macetDate:'', place:PLACE_OPTS[0], shows:'720', installGroups:[], installMonths:{}, sum:'', payDate:'', payments:[]};
   return t;
 }
 function dmy(iso){ if(!iso)return ''; const p=iso.split('-'); return p.length===3?(p[2]+'.'+p[1]+'.'+p[0]):''; }
@@ -580,6 +584,17 @@ function tzStrings(t){
   const pay=t.payDate?('До '+dmy(t.payDate)+' г.'):'';
   return {macet,install,pay};
 }
+// «Срок оплаты услуг»: один платёж (payDate) или график из нескольких платежей
+function payScheduleStr(t){
+  const ps=(t.payments||[]).filter(p=>(p.sum||'').trim()||p.date);
+  if(!ps.length) return t.payDate?('До '+dmy(t.payDate)+' г.'):'';
+  const fmtN=n=>(Number(String(n).replace(/\s/g,''))||0).toLocaleString('ru-RU');
+  return ps.map(p=>{
+    const s=(p.sum||'').trim()?(fmtN(p.sum)+' руб.'):'';
+    const d=p.date?('до '+dmy(p.date)+' г.'):'';
+    return [s,d].filter(Boolean).join(' — ');
+  }).join('\n');
+}
 // стандартные бланки-приложения 1,2 (как в оригинале договора)
 function pushAppendix12(B,num,date,city){
   const dl=(num||'____'), dd=(date||'____________');
@@ -620,10 +635,9 @@ function pushTz(B,t,appNum,num,date,city,appCityDate){
     ['Срок размещения Рекламы:',t.place],
     ['Период установки Рекламы:',s.install],
     ['Стоимость работ (руб.), '+ndsShort()+':',t.sum!==''?fmtSum(t.sum):''],
-    ['Срок оплаты услуг:',s.pay]
+    ['Срок оплаты услуг:',payScheduleStr(t)]
   ]]);
-  B.push(['center','Подписи сторон:']);
-  B.push(['sigtable'].concat(sigCellsShort('____________________')));
+  // подписей в приложениях нет — подписывает колонтитул на каждой странице
 }
 function buildBlocks(){
   const num=$('docNum').value.trim(), date=dateRu($('docDate').value), city=$('docCity').value.trim();
@@ -693,10 +707,10 @@ function renderPreview(){
   // образец колонтитула (внизу каждой страницы Word)
   const sf=sigCellsShort('_________________');
   const fcol=lines=>lines.map(l=>'<p style="margin:1px 0;font-size:13px">'+(l.b?'<b>'+esc(l.t)+'</b>':esc(l.t))+(l.t===''?'&nbsp;':'')+'</p>').join('');
-  h+='<div class="ftr" style="margin-top:26px;border-top:2px dashed #bbb;padding-top:8px">'
+  const ftr='<div class="ftr" style="margin-top:26px;border-top:2px dashed #bbb;padding-top:8px">'
     +'<div class="ftrhint" style="font-family:sans-serif;font-size:11px;color:#999;margin-bottom:6px">↓ Колонтитул — печатается внизу КАЖДОЙ страницы</div>'
     +'<table class="sigtable ftrsig"><tr><td>'+fcol(sf[0])+'</td><td>'+fcol(sf[1])+'</td></tr></table></div>';
-  $('paper').innerHTML=h;
+  $('paper').innerHTML='<table class="playout"><tfoot><tr><td>'+ftr+'</td></tr></tfoot><tbody><tr><td>'+h+'</td></tr></tbody></table>';
 }
 
 /* ================= генерация Word ================= */
@@ -887,6 +901,13 @@ function renderTz(){
       '<div class="picklist" data-igwrap="'+i+'" style="max-height:none;border:1px solid var(--line);border-radius:8px;margin:6px 0">'+installGroupsHtml(i,t)+'</div>'+
       '<div class="row"><div><label>Стоимость, руб. (число)</label><input data-f="sum" data-i="'+i+'" value="'+esc(t.sum)+'" inputmode="numeric" placeholder="44495"></div>'+
       '<div><label>Срок оплаты услуг (до)</label><input type="date" data-f="payDate" data-i="'+i+'" value="'+esc(t.payDate)+'"></div></div>'+
+      // оплата частями: несколько платежей (сумма + срок каждого)
+      (t.payments.map((p,pi)=>
+        '<div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:6px">'+
+        '<div style="flex:1"><label>Платёж '+(pi+1)+', руб. (число)</label><input data-psum="'+pi+'" data-i="'+i+'" value="'+esc(p.sum)+'" inputmode="numeric" placeholder="10000"></div>'+
+        '<div style="flex:1"><label>Оплатить до</label><input type="date" data-pdate="'+pi+'" data-i="'+i+'" value="'+esc(p.date)+'"></div>'+
+        '<button type="button" class="del" data-pdel="'+pi+'" data-i="'+i+'" title="Убрать платёж">×</button></div>').join(''))+
+      '<button class="addbtn" type="button" data-padd="'+i+'" style="margin:2px 0 8px">＋ Добавить платёж (оплата частями)</button>'+
       '<p class="hint sumhint">'+(t.sum!==''?'Прописью: '+fmtSum(t.sum):'')+'</p>';
     div.innerHTML=h;
     wrap.appendChild(div);
@@ -908,9 +929,13 @@ function applyCliType(){
   $('cliUrFields').style.display=S.cli==='ur'?'block':'none';
   $('cliPersonFields').style.display=S.cli==='ur'?'none':'block';
   $('cliNameLbl').textContent=S.cli==='fiz'?'ФИО (Фамилия Имя Отчество)':'ФИО (Фамилия Имя Отчество)';
-  if(S.cli==='ur'){$('cliBasis').value='Устава';}
-  else if(S.cli==='fiz'){$('cliBasis').value='Паспорта';}
-  else if($('cliBasis').value==='Устава'||$('cliBasis').value==='Паспорта'){$('cliBasis').value='Свидетельства';}
+  if(S.cli==='ur'){$('cliBasis').value='Устава';
+    if(!$('cliOrgFull').value.trim())$('cliOrgFull').value='Общество с ограниченной ответственностью ';
+    $('cliReq').value='Юридический адрес: \nОГРН \nИНН \nР/с \nБанк: \nК/с \nБИК ';}
+  else if(S.cli==='fiz'){$('cliBasis').value='Паспорта';
+    $('cliReq').value='Паспорт \nПрописка ';}
+  else{if($('cliBasis').value==='Устава'||$('cliBasis').value==='Паспорта'){$('cliBasis').value='Свидетельства';}
+    $('cliReq').value='Юридический адрес: \nОГРНИП \nИНН \nР/с \nБанк: \nК/с \nБИК ';}
   refreshCliDerived();
 }
 
@@ -978,6 +1003,11 @@ function bind(){
       recomputeScreens(t);
       sh.closest('.tz').querySelector('textarea[data-f="object"]').value=t.object;
       renderPreview();return;}
+    // оплата частями: добавить/убрать платёж
+    const pa=e.target.closest('button[data-padd]');
+    if(pa){S.tz[+pa.dataset.padd].payments.push({sum:'',date:''});renderTz();renderPreview();return;}
+    const pdl=e.target.closest('button[data-pdel]');
+    if(pdl){S.tz[+pdl.dataset.i].payments.splice(+pdl.dataset.pdel,1);renderTz();renderPreview();return;}
   });
 
   // галочки: районы / форматы / группы установки
@@ -1023,6 +1053,10 @@ function bind(){
 
   // ввод: месяц группы установки / текстовые и датовые поля
   $('tzList').addEventListener('input',e=>{
+    const ps=e.target.closest('input[data-psum]');
+    if(ps){S.tz[+ps.dataset.i].payments[+ps.dataset.psum].sum=ps.value;renderPreview();return;}
+    const pd=e.target.closest('input[data-pdate]');
+    if(pd){S.tz[+pd.dataset.i].payments[+pd.dataset.pdate].date=pd.value;renderPreview();return;}
     const im=e.target.closest('input[data-igm]');
     if(im){const k=im.dataset.igm,i=+im.dataset.i,t=S.tz[i];t.installMonths[k]=im.value;
       im.style.borderColor=im.value?'':'var(--red)';renderPreview();return;}
@@ -1038,6 +1072,7 @@ function bind(){
 /* ================= старт ================= */
 applyExec();
 applyMode();
+applyCliType();            // шаблон реквизитов под тип заказчика (по умолчанию ИП)
 S.tz.push(newTz(''));           // первое ТЗ — стенды
 refreshCliDerived();
 bind();
