@@ -6,6 +6,9 @@
 <title>Документы — M-CITY</title>
 <script src="data.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script src="assets/pdf/pdfmake-0.2.20.min.js"></script>
+<script src="assets/pdf/mcity-serif-vfs.js"></script>
+<script src="assets/pdf/documents-pdf.js"></script>
 <style>
   :root{--red:#e21f2b;--ink:#111;--mut:#666;--line:#e6e8ec;--bg:#f4f5f7}
   *{box-sizing:border-box}
@@ -80,6 +83,7 @@
   .paper .req{margin:1px 0;text-align:left}
   .paper .sig{margin:14px 0 0;text-align:left}
   .paper .center{text-align:center}
+  .paper .kvtable + .center{break-after:avoid;page-break-after:avoid}
   .paper table{border-collapse:collapse;width:100%;margin:6px 0}
   .paper td,.paper th{border:1px solid #000;padding:5px 7px;font-size:13px;text-align:left;vertical-align:top}
   .paper table.kvtable td{text-align:center;vertical-align:middle}
@@ -89,11 +93,12 @@
   .paper table.sigtable p{margin:1px 0;text-align:left}
   .paper table.playout{border:none;margin:0}
   .paper table.playout>tbody>tr>td,.paper table.playout>tfoot>tr>td{border:none;padding:0}
+  .paper .ftrspace{display:none}
   .busy{opacity:.5;pointer-events:none}
   .genbar .genrow{display:flex;gap:8px}
   /* ===== печать / сохранение в PDF ===== */
   @media print{
-    @page{size:A4;margin:16mm 15mm 30mm 25mm}
+    @page{size:A4;margin:16mm 15mm 6mm 25mm}
     html,body{height:auto;overflow:visible}
     body{display:block;background:#fff}
     .top,.form{display:none!important}
@@ -106,11 +111,13 @@
     .paper td,.paper th{font-size:10pt;padding:4px 6px}
     .paper tr{break-inside:avoid}
     .paper .pb{visibility:hidden;height:0;margin:0;border:none;break-after:page;page-break-after:always}
-    .paper .ftr{margin:0!important;border:none!important;padding:0!important}
-    .paper .ftrhint{display:none}
+    /* Пустой tfoot резервирует место на каждом листе, fixed держит подписи у нижнего края. */
     .paper .playout>tbody>tr{break-inside:auto}
     .paper .playout>tbody>tr>td,.paper .playout>tfoot>tr>td{font-size:11pt;padding:0}
-    .paper .ftrsig{background:#fff;border-top:1px solid #999;padding-top:5px}
+    .paper .ftrspace{display:block;height:30mm}
+    .paper .ftr{position:fixed;left:0;right:0;bottom:0;margin:0!important;border:none!important;padding:0!important}
+    .paper .ftrhint{display:none}
+    .paper table.ftrsig{background:#fff;border-top:1px solid #999;margin:0}
     .paper .ftrsig p{font-size:8pt!important}
   }
 </style>
@@ -206,7 +213,7 @@
         <button class="bWord" id="btnWord">Скачать Word</button>
         <button class="bPrint" id="btnPdf">Скачать PDF</button>
       </div>
-      <div class="hint" style="text-align:center">PDF: в открывшемся окне печати выберите «Сохранить как PDF»</div>
+      <div class="hint" style="text-align:center">PDF скачивается готовым файлом, без окна печати.</div>
       <div class="daystat" id="dayStat"></div>
     </div>
   </div>
@@ -635,7 +642,9 @@ function pushTz(B,t,appNum,num,date,city,appCityDate){
     ['Стоимость работ (руб.), '+ndsShort()+':',t.sum!==''?fmtSum(t.sum):''],
     ['Срок оплаты услуг:',payScheduleStr(t)]
   ]]);
-  // подписей в приложениях нет — подписывает колонтитул на каждой странице
+  // Подписи под ТЗ, как в колонтитуле: наименования и подписанты из формы, без реквизитов.
+  B.push(['center','Подписи сторон:']);
+  B.push(['sigtable'].concat(sigCellsShort('_________________')));
 }
 function buildBlocks(){
   const num=$('docNum').value.trim(), date=dateRu($('docDate').value), city=$('docCity').value.trim();
@@ -702,13 +711,13 @@ function renderPreview(){
     }
     else if(t==='pagebreak')h+='<div class="pb">— разрыв страницы —</div>';
   });
-  // образец колонтитула (внизу каждой страницы Word)
+  // Образец колонтитула; при печати/PDF закреплён в нижнем поле каждого листа.
   const sf=sigCellsShort('_________________');
   const fcol=lines=>lines.map(l=>'<p style="margin:1px 0;font-size:13px">'+(l.b?'<b>'+esc(l.t)+'</b>':esc(l.t))+(l.t===''?'&nbsp;':'')+'</p>').join('');
   const ftr='<div class="ftr" style="margin-top:26px;border-top:2px dashed #bbb;padding-top:8px">'
     +'<div class="ftrhint" style="font-family:sans-serif;font-size:11px;color:#999;margin-bottom:6px">↓ Колонтитул — печатается внизу КАЖДОЙ страницы</div>'
     +'<table class="sigtable ftrsig"><tr><td>'+fcol(sf[0])+'</td><td>'+fcol(sf[1])+'</td></tr></table></div>';
-  $('paper').innerHTML='<table class="playout"><tfoot><tr><td>'+ftr+'</td></tr></tfoot><tbody><tr><td>'+h+'</td></tr></tbody></table>';
+  $('paper').innerHTML='<table class="playout"><tfoot><tr><td><div class="ftrspace"></div></td></tr></tfoot><tbody><tr><td>'+h+'</td></tr></tbody></table>'+ftr;
 }
 
 /* ================= генерация Word ================= */
@@ -810,16 +819,18 @@ function downloadWord(){
   }).catch(e=>{alert('Ошибка формирования Word: '+e.message);bar.classList.remove('busy');});
 }
 
-function downloadPdf(){
-  const num=$('docNum').value.trim().replace(/[^\wа-яё0-9-]/gi,'_');
-  const oldTitle=document.title;
-  // имя файла PDF берётся из заголовка страницы
-  document.title=(S.mode==='prilozhenie'?'Приложение к договору № ':'Договор № ')+num;
-  const restore=()=>{document.title=oldTitle;window.removeEventListener('afterprint',restore);};
-  window.addEventListener('afterprint',restore);
-  setTimeout(restore,60000); // страховка, если afterprint не сработает
-  bumpStat();
-  window.print();
+async function downloadPdf(){
+  const bar=document.querySelector('.form');bar.classList.add('busy');
+  try{
+    const num=$('docNum').value.trim().replace(/[^\wа-яё0-9-]/gi,'_');
+    const fname=(S.mode==='prilozhenie'?'Приложение к договору № ':'Договор № ')+num+'.pdf';
+    const blob=await createPdfBlob();
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    bumpStat();
+  }catch(e){alert('Ошибка формирования PDF: '+(e.message||e));}
+  finally{bar.classList.remove('busy');}
 }
 
 /* ================= рендер формы ТЗ ================= */
