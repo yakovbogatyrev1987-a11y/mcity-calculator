@@ -143,9 +143,15 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
   @page{size:A4 portrait;margin:5mm}  /* при малом поле браузер НЕ печатает колонтитулы (адрес сайта, дату, № стр.) */
-  @media print{ body{background:#fff} .wrap{display:none} #printArea{display:block !important}
+  @media print{ body{background:#fff} .wrap,#toast{display:none!important} #printArea{display:block !important}
     #printArea>div{padding:5mm 8mm !important} }
   #printArea{display:none}
+  .quote-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .quote-tab{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .quote-tab.active{border-color:var(--accent);background:rgba(226,31,43,.15)}
+  .quote-tab button{border:0;background:transparent;color:var(--text);padding:8px 10px;cursor:pointer;font:inherit;font-size:13px}
+  .quote-tab.active button:first-child{font-weight:700}
+  .quote-tab button:last-child:not(:first-child){color:var(--muted);border-left:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -161,6 +167,14 @@
 
   <div class="grid">
     <div>
+      <div class="card">
+        <div class="hd">📑 Варианты в одном КП</div>
+        <div class="bd">
+          <div class="quote-tabs" id="quoteTabs"></div>
+          <button type="button" class="btn ghost" id="addQuoteVariant">＋ Добавить вариант на основе текущего</button>
+          <div class="hint" style="margin-top:8px">Настройте первый вариант, добавьте следующий и поменяйте формат — например, F4, F5 и F3 в одном районе. Все варианты попадут в одно КП с отдельными ценами на выбор.</div>
+        </div>
+      </div>
       <!-- ===== 1. СТЕНДЫ ===== -->
       <div class="card">
         <div class="hd" data-card="stands">🖼️ Стенды в лифтах <span class="cnt" id="cntStands">0</span>
@@ -316,8 +330,9 @@
       <div class="hd">₽ Расчёт стоимости</div>
       <div class="bd">
         <div id="lines"></div>
-        <div class="total"><span class="k">Итого</span><span class="v" id="total">0 <small>₽</small></span></div>
+        <div class="total"><span class="k" id="totalLabel">Итого</span><span class="v" id="total">0 <small>₽</small></span></div>
         <div id="mediaSummary"></div>
+        <div id="quoteSummary"></div>
         <div class="btns">
           <button class="btn primary" id="btnPdf">📄 Скачать PDF (КП)</button>
           <button class="btn primary" id="btnWord">📝 Скачать Word (КП)</button>
@@ -335,6 +350,7 @@
 <script src="data.js"></script>
 <script src="sferi.js"></script>
 <script src="addresses.js"></script>
+<script src="assets/offer-variants.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const fmt=n=>Math.round(n).toLocaleString("ru-RU");
@@ -672,6 +688,7 @@ function calc(){
 /* ---------- СВОДКА ---------- */
 function posBreakText(b){const o=Object.keys(b).filter(k=>b[k]);return o.length?o.map(k=>k+"×"+b[k]).join(" + "):"";}
 function render(){
+  renderOfferVariants();
   renderPlace();
   const r=calc();
   // блок позиционирования
@@ -741,7 +758,7 @@ function render(){
 }
 
 /* ---------- TELEGRAM ---------- */
-function tgText(){
+function tgSingleText(detailsOnly=false){
   const r=calc(), m=S.manager, L=[];
   const padR=(s,n)=>{s=String(s);return s+" ".repeat(Math.max(0,n-s.length));};
   const padL=(s,n)=>{s=String(s);return " ".repeat(Math.max(0,n-s.length))+s;};
@@ -780,8 +797,10 @@ function tgText(){
     : (disc>0 ? [fmt(x.line)+" ₽ →", fmt(rnd50(x.line*(1-disc/100)))+" ₽", "(скидка "+disc+"%)"]
               : ["", fmt(x.line)+" ₽", ""]));
 
+  if(!detailsOnly){
   L.push("Добрый день — составила для вас индивидуальное предложение с учётом пожеланий по охватам и расположению вашего бизнеса.");
   if(S.client)L.push("Для: "+S.client);
+  }
 
   if(r.stM){   // акция «2 месяца»
     L.push("\n🖼️ Стенды в лифтах · акция на 2 месяца");
@@ -832,6 +851,12 @@ function tgText(){
     L.push("👁️ Зрительных контактов в месяц: "+fmt(r.contacts)+" (в день: "+fmt(r.contacts/30)+")");
     L.push("🎯 Стоимость 1 контакта: "+fmt2(r.cpc)+" ₽");
   }
+  if(detailsOnly)return L.join("\n");
+  return L.concat(tgCommonLines(calc())).join("\n");
+}
+
+function tgCommonLines(r){
+  const L=[],m=S.manager;
   if(S.sfera!==""&&S.pics.size){
     const sf=SFERI[+S.sfera];
     const base=location.protocol==="file:"?"":location.href.replace(/[?#].*$/,"").replace(/[^/]*$/,"");
@@ -861,7 +886,7 @@ function tgText(){
   if(m.tg)c.push("✈️ "+m.tg); if(m.max)c.push("MAX: "+m.max); if(m.email)c.push("✉️ "+m.email);
   if(c.length)L.push(c.join("  ·  "));
   L.push(CFG.company.site);
-  return L.join("\n");
+  return L;
 }
 
 // HTML-версия для буфера обмена: таблицы → <pre> (моноширинно), строки-адреса → ссылка-слово.
@@ -884,7 +909,7 @@ function tgHtml(plain){
 }
 
 /* ---------- PDF ---------- */
-function buildPrint(){
+function buildSinglePrint(partsOnly=false){
   const r=calc(), m=S.manager, today=new Date().toLocaleDateString("ru-RU"), RED="#e21f2b";
   const sec=t=>`<div style="background:${RED};color:#fff;font-weight:800;font-size:15px;padding:8px 14px;border-radius:7px;margin:22px 0 12px">${t}</div>`;
   const th=`background:#1b1f27;color:#fff;font-size:12px;text-align:left;padding:8px 10px`;
@@ -1055,25 +1080,31 @@ function buildPrint(){
   const standAddr=hasADDR?uniqStandNames.map(nm=>ADDR.stands[nm]?addrStandTable(nm,ADDR.stands[nm]):"").join(""):"";
   const uniqScreenNames=[...new Set(r.sc.map(x=>x.name))];
   const screenAddr=hasADDR?uniqScreenNames.map(nm=>ADDR.screens[nm]?addrScreenTable(nm,ADDR.screens[nm]):"").join(""):"";
-  if(standAddr||screenAddr){
-    addrHtml=sec("Адреса размещения и охват")+
-      `<div style="color:#666;font-size:12px;margin:-4px 0 2px">Полный список адресов по выбранным районам и объектам: количество рамок / мониторов, жителей и зрительных контактов в месяц (жители × 60).</div>`+
-      standAddr+screenAddr;
-  }
+  const addressHeading=sec("Адреса размещения и охват")+
+    `<div style="color:#666;font-size:12px;margin:-4px 0 2px">Полный список адресов по выбранным районам и объектам: количество рамок / мониторов, жителей и зрительных контактов в месяц (жители × 60).</div>`;
+  const addressBlocks=hasADDR?[
+    ...uniqStandNames.filter(n=>ADDR.stands[n]).map(n=>({key:'stand|'+n,html:addrStandTable(n,ADDR.stands[n])})),
+    ...uniqScreenNames.filter(n=>ADDR.screens[n]).map(n=>({key:'screen|'+n,html:addrScreenTable(n,ADDR.screens[n])}))
+  ]:[];
+  if(standAddr||screenAddr)addrHtml=addressHeading+standAddr+screenAddr;
 
-  $("#printArea").innerHTML=`<div style="font-family:Arial,sans-serif;color:#111;max-width:760px;margin:0 auto;padding:6px">
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid ${RED};padding-bottom:14px">
+  const parts={
+    open:`<div style="font-family:Arial,sans-serif;color:#111;max-width:760px;margin:0 auto;padding:6px">`,
+    header:`    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid ${RED};padding-bottom:14px">
       <div style="display:flex;align-items:center;gap:12px">
         <div style="width:52px;height:52px;border:3px solid ${RED};border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px">M<span style="color:${RED}">·</span>CITY</div>
         <div><div style="font-size:24px;font-weight:900">Коммерческое предложение</div>
         <div style="color:#666;font-size:13px">Реклама в лифтах · Красноярск · ${today}</div></div>
       </div>
     </div>
-    ${S.client?`<div style="margin-top:14px;font-size:15px">Для: <b>${S.client}</b></div>`:""}
-    ${standsHtml}${screensHtml}${totalHtml}${visualHtml}${picsHtml}${addrHtml}
-    <div style="margin-top:18px;color:#999;font-size:11px;border-top:1px solid #eee;padding-top:10px">
-      Предложение носит информационный характер и не является публичной офертой. Цены действительны на ${today}.</div>
-  </div>`;
+`,
+    client:S.client?`<div style="margin-top:14px;font-size:15px">Для: <b>${S.client}</b></div>`:'',
+    placement:standsHtml+screensHtml,total:totalHtml,visual:visualHtml,pics:picsHtml,
+    addressBlocks,addressHeading,end:`    <div style="margin-top:18px;color:#999;font-size:11px;border-top:1px solid #eee;padding-top:10px">
+      Предложение носит информационный характер и не является публичной офертой. Цены действительны на ${today}.</div>`
+  };
+  if(partsOnly)return parts;
+  $("#printArea").innerHTML=parts.open+parts.header+parts.client+parts.placement+parts.total+parts.visual+parts.pics+addrHtml+parts.end+'</div>';
 }
 
 /* ---------- WORD ---------- */
@@ -1109,7 +1140,8 @@ function flexToTables(root){
     const wrap=el.style.flexWrap==="wrap";
     const perRow=(hasImg && wrap && kids.length>2)?2:kids.length;
     const tbl=document.createElement("table");
-    tbl.setAttribute("style","border-collapse:collapse;margin:0 auto");
+    tbl.setAttribute("width","100%");
+    tbl.setAttribute("style","width:100%;border-collapse:collapse;margin:0 auto");
     for(let i=0;i<kids.length;i+=perRow){
       const tr=document.createElement("tr");
       kids.slice(i,i+perRow).forEach(c=>{
@@ -1157,6 +1189,19 @@ async function exportWord(){
   }
   // flex → таблицы
   flexToTables(tmp);
+  const addresses=tmp.querySelector('[data-offer-addresses]');
+  if(addresses){
+    // В Word разрыв надёжно задаётся абзацем, а не контейнером div.
+    const page=document.createElement('p');page.style.cssText='page-break-before:always;margin:0;font-size:1pt;line-height:1pt';page.textContent='\u00a0';
+    addresses.before(page);addresses.style.pageBreakBefore='auto';addresses.style.breakBefore='auto';
+  }
+  // Word/Writer надёжнее учитывают HTML-атрибут ширины, чем только CSS.
+  tmp.querySelectorAll('table').forEach(t=>{
+    if(t.style.width==='100%')t.setAttribute('width','100%');
+    // Уплотняем только адресные приложения, сохраняя размер шрифта и все данные.
+    if([...t.querySelectorAll('th')].some(c=>c.textContent.trim()==='Адрес'))
+      t.querySelectorAll('td,th').forEach(c=>c.style.padding='2px 5px');
+  });
   const head='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'+
     '<head><meta charset="utf-8"><title>Коммерческое предложение</title>'+
     '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->'+
@@ -1298,16 +1343,16 @@ function bind(){
     const loaded=(im.complete&&im.naturalWidth)?Promise.resolve():new Promise(res=>{im.onload=im.onerror=res;});
     return loaded.then(()=>im.decode?im.decode().catch(()=>{}):null);
   }));
-  $("#btnPdf").addEventListener("click",()=>{if(!S.stands.size&&!S.standsM2.size&&!S.screens.size){toast("Сначала выберите размещение");return;}
+  $("#btnPdf").addEventListener("click",()=>{if(!validateOffer())return;
     buildPrint();
     const oldTitle=document.title; document.title=" ";   // убираем «M-CITY · Калькулятор…» из колонтитула печати
     const imgs=[...document.querySelectorAll("#printArea img")];
     Promise.race([imgsReady(imgs),new Promise(r=>setTimeout(r,15000))]).then(()=>{window.print(); document.title=oldTitle;});});
-  $("#btnWord").addEventListener("click",()=>{if(!S.stands.size&&!S.standsM2.size&&!S.screens.size){toast("Сначала выберите размещение");return;}
+  $("#btnWord").addEventListener("click",()=>{if(!validateOffer())return;
     toast("Готовлю Word…"); buildPrint();
     const imgs=[...document.querySelectorAll("#printArea img")];
     Promise.race([imgsReady(imgs),new Promise(r=>setTimeout(r,15000))]).then(()=>exportWord().then(()=>toast("Word скачан ✓")).catch(()=>toast("Не удалось собрать Word")));});
-  $("#btnTg").addEventListener("click",async()=>{if(!S.stands.size&&!S.standsM2.size&&!S.screens.size){toast("Сначала выберите размещение");return;}
+  $("#btnTg").addEventListener("click",async()=>{if(!validateOffer())return;
     const txt=tgText();
     // Кладём и HTML (ссылка-слово для Telegram на ПК), и обычный текст (запасной, для телефона)
     try{
@@ -1327,7 +1372,7 @@ function bind(){
         document.execCommand("copy");ta.remove();toast("Скопировано ✓");}}});
 }
 
-buildUI(); bind(); render();
+buildUI(); bind(); bindOfferVariants(); render();
 </script>
 </body>
 </html>
