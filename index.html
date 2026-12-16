@@ -230,7 +230,7 @@
         <div class="hd" data-card="place">📍 Примерное место на стенде <span class="toggle" id="tgPlace">свернуть ▲</span></div>
         <div class="bd" id="bdPlace">
           <div id="matrixBox"></div>
-          <div class="hint">При выборе 1–2 районов место подставляется автоматически (самый крупный формат) — кликом по ячейке можно изменить. Оно попадёт в КП, чтобы клиенту было наглядно.</div>
+          <div class="hint">Место подставляется автоматически по выбранному формату. Если форматы районов разные — по самому крупному. Кликом по ячейке можно изменить место; оно попадёт в КП.</div>
         </div>
       </div>
 
@@ -529,11 +529,10 @@ function renderPlace(){
   $("#matrixBox").innerHTML=h;
 }
 
-// автовыбор «примерного места»: при 1–2 выбранных районах ставим место с самым крупным форматом
+// Примерное место следует за форматом при любом количестве районов.
 function autoPlace(){
   const n=S.stands.size;
   if(n===0){S.slotsStd.clear();S.slotsSouth.clear();return;}
-  if(n>2)return;   // 3+ районов — место выбирается вручную
   const best={std:-1,south:-1};
   S.stands.forEach((f,i)=>{const k=isSouth(i)?"south":"std"; if(f>best[k])best[k]=f;});
   [["std",S.slotsStd],["south",S.slotsSouth]].forEach(([k,set])=>{
