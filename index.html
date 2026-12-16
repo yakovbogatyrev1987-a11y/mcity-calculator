@@ -1176,14 +1176,19 @@ async function exportWord(){
     if(im.src && !im.src.startsWith("data:")) im.src=await urlToDataURL(im.src);
     const sty=im.getAttribute("style")||"";
     const paired=/height:190px/.test(sty);         // фото в паре с матрицей
-    if(paired) sizeImg(im,d.nw,d.nh,300,210);        // в один ряд с матрицей
+    if(im.hasAttribute('data-offer-photo'))sizeImg(im,d.nw,d.nh,300,230);
+    else if(paired) sizeImg(im,d.nw,d.nh,300,210);        // в один ряд с матрицей
     else        sizeImg(im,d.nw,d.nh,440,300);       // одиночное фото — помещаем на страницу
   }
   // матрица SVG → PNG, тем же размером что парное фото
   for(const svg of [...tmp.querySelectorAll("svg")]){
     const png=await svgToPng(svg,2);
     if(png){const im=document.createElement("img");
-      im.src=png.data; sizeImg(im,png.w,png.h,300,210);
+      im.src=png.data;
+      if(svg.hasAttribute('data-offer-matrix')){
+        const cols=svg.closest('tr')?svg.closest('tr').children.length:1;
+        sizeImg(im,png.w,png.h,Math.floor(560/cols)-12,145);
+      }else sizeImg(im,png.w,png.h,300,210);
       svg.replaceWith(im);}
     else svg.remove();
   }
