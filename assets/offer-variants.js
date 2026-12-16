@@ -100,7 +100,7 @@ function offerComparison(){
   options.sort((a,b)=>a.r.total-b.r.total||Math.max(-1,...a.r.st.map(x=>x.fi))-Math.max(-1,...b.r.st.map(x=>x.fi))||a.sourceIndex-b.sourceIndex);
   options.forEach(o=>o.media=offerMedia(o));
   const sharedMedia=!differentScope&&options.every(o=>JSON.stringify(o.media)===JSON.stringify(options[0].media));
-  return {results,options,places:[...places.values()],common,min:Math.min(...results.map(r=>r.total)),differentScope,sharedMedia};
+  return {results,options,places:[...places.values()],common,differentScope,sharedMedia};
 }
 
 function offerMedia(o){
@@ -133,7 +133,7 @@ function tgText(){
   if(c.sharedMedia)lines.push('\n📊 Общий охват: '+offerMediaText(c.options[0].media));
   if(c.common.length)lines.push('\nУсловия: '+c.common.join('; '));
   lines.push('\n💰 Стоимость по форматам:');
-  c.options.forEach(o=>lines.push(o.label+' — '+fmt(o.r.total)+' ₽'+(o.r.total>c.min?' (на '+fmt(o.r.total-c.min)+' ₽ дороже минимальной цены)':' (минимальная цена)')+' · 1 контакт: '+fmtCpc(o.r.cpc)+(!c.sharedMedia?'\nОхват: '+offerMediaText(o.media):'')+(o.specific.length?'\n'+o.specific.join('; '):'')));
+  c.options.forEach(o=>lines.push(o.label+' — '+fmt(o.r.total)+' ₽ · 1 контакт: '+fmtCpc(o.r.cpc)+(!c.sharedMedia?'\nОхват: '+offerMediaText(o.media):'')+(o.specific.length?'\n'+o.specific.join('; '):'')));
   lines.push('\nКлиент выбирает формат.');
   lines.push(...tgCommonLines({st:c.results.flatMap(r=>r.st),sc:c.results.flatMap(r=>r.sc)}));
   return lines.join('\n');
@@ -143,13 +143,16 @@ function offerVisuals(c){
   const cell='padding:6px;vertical-align:top;text-align:center';let html='';
   [['std','Стенд в лифте','assets/board_stend.jpg'],['south','Стенд у входа в лифт','assets/board_south.jpg']].forEach(([kind,label,photo])=>{
     if(!c.results.some(r=>r.st.some(x=>(isSouth(x.i)?'south':'std')===kind)))return;
+    let group='';
     const matrices=c.options.map(o=>({label:o.label,slots:offerVisualSlots(o,kind)})).filter(o=>o.slots.size);
     if(matrices.length){
-      html+='<div style="margin-top:14px;font-weight:700;font-size:13px;page-break-after:avoid">Пример места на стенде по форматам</div>';
-      for(let i=0;i<matrices.length;i+=3)html+='<table width="100%" style="width:100%;border-collapse:collapse;page-break-inside:avoid"><tr>'+matrices.slice(i,i+3).map(o=>
+      group+='<div style="margin-top:14px;font-weight:700;font-size:13px;page-break-after:avoid">Пример места на стенде по форматам</div>';
+      for(let i=0;i<matrices.length;i+=3)group+='<table width="100%" style="width:100%;border-collapse:collapse;page-break-inside:avoid"><tr>'+matrices.slice(i,i+3).map(o=>
         `<td width="${Math.floor(100/Math.min(3,matrices.length-i))}%" style="${cell}"><div style="font-size:12px;font-weight:700;margin-bottom:4px">${offerEsc(o.label)}</div>`+matrixSVG(kind,o.slots,false).replace('<svg ', '<svg data-offer-matrix style="height:155px;max-width:100%" ' )+'</td>').join('')+'</tr></table>';
     }
-    html+=`<div style="text-align:center;page-break-inside:avoid;margin:12px 0"><div style="font-weight:700;font-size:13px;margin-bottom:5px">${label} — как выглядит реклама</div><img data-offer-photo src="${photo}" style="max-height:230px;max-width:70%;object-fit:contain"></div>`;
+    group+=`<div style="text-align:center;page-break-inside:avoid;margin:12px 0"><div style="font-weight:700;font-size:13px;margin-bottom:5px">${label} — как выглядит реклама</div><img data-offer-photo src="${photo}" style="max-height:230px;max-width:70%;object-fit:contain"></div>`;
+    // Одна неделимая строка сохраняет схемы и фото вместе и в PDF, и в Word.
+    html+='<table data-offer-visual-group width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid"><tr style="page-break-inside:avoid;break-inside:avoid"><td style="padding:0;border:0">'+group+'</td></tr></table>';
   });
   if(c.results.some(r=>r.sc.length))html+='<div style="text-align:center;page-break-inside:avoid;margin:12px 0"><div style="font-weight:700;font-size:13px">Экран в лифте</div><img data-offer-photo src="assets/screen.jpg" style="max-height:230px;max-width:70%;object-fit:contain"></div>';
   return html;
@@ -169,10 +172,10 @@ function buildPrint(){
     '<tr>'+[...(c.options[0].media.stands?[c.options[0].media.stands]:[]),...(c.options[0].media.screens?[c.options[0].media.screens]:[]),c.options[0].media.res,c.options[0].media.month,c.options[0].media.day].map(v=>`<td style="${cell};font-weight:700">${fmt(v)}</td>`).join('')+'</tr></table></div>':'';
   const differentTerms=c.options.some(o=>o.specific.length);
   const prices=title('Стоимость по форматам')+'<table width="100%" style="width:100%;border-collapse:collapse;page-break-inside:avoid">'+
-    head(['Формат',...(differentTerms?['Отличия в условиях']:[]),...(!c.sharedMedia?['Охват']:[]),'Стоимость','1 контакт','Разница с минимальной'])+
+    head(['Формат',...(differentTerms?['Отличия в условиях']:[]),...(!c.sharedMedia?['Охват']:[]),'Стоимость','1 контакт'])+
     c.options.map(o=>`<tr><td style="${cell};font-weight:700">${offerEsc(o.label)}</td>`+(differentTerms?`<td style="${cell};font-size:11px">${o.specific.map(offerEsc).join('<br>')}</td>`:'')+
       (!c.sharedMedia?`<td style="${cell};font-size:11px">${offerEsc(offerMediaText(o.media))}</td>`:'')+
-      `<td style="${cell};white-space:nowrap">${o.r.benefit>0?`<div style="color:#999;font-size:11px;text-decoration:line-through">${fmt(o.r.fullNoPromo)} ₽</div>`:''}<b style="color:#e21f2b">${fmt(o.r.total)} ₽</b></td><td style="${cell};white-space:nowrap">${fmtCpc(o.r.cpc)}</td><td style="${cell};white-space:nowrap">${o.r.total===c.min?'—':'+'+fmt(o.r.total-c.min)+' ₽'}</td></tr>`).join('')+'</table>';
+      `<td style="${cell};white-space:nowrap">${o.r.benefit>0?`<div style="color:#999;font-size:11px;text-decoration:line-through">${fmt(o.r.fullNoPromo)} ₽</div>`:''}<b style="color:#e21f2b">${fmt(o.r.total)} ₽</b></td><td style="${cell};white-space:nowrap">${fmtCpc(o.r.cpc)}</td></tr>`).join('')+'</table>';
   const conditions='<div data-offer-conditions style="page-break-inside:avoid">'+geography+media+
     (c.common.length?'<p style="font-size:12px;margin:10px 0"><b>Условия:</b> '+c.common.map(offerEsc).join('; ')+'.</p>':'')+prices+
     '<p style="font-size:12px;color:#666;margin:7px 0">Выберите подходящий формат размещения.</p>'+parts[0].end+'</div>';
