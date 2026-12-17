@@ -124,20 +124,7 @@ function offerVisualSlots(o,kind){
   return new Set(i<0?[]:[i]);
 }
 
-function tgText(){
-  if(OFFER.items.length===1)return tgSingleText();
-  const c=offerComparison(),lines=['Добрый день! Предложение по размещению рекламы.'];
-  if(S.client)lines.push('Для: '+S.client);
-  lines.push('\n📍 Размещение и охват:');
-  c.places.forEach(p=>lines.push(p.name+' · '+(p.kind==='stand'?wStend(p.count):wScreen(p.count))+' · '+fmt(p.res)+' жителей · '+fmt(p.contacts)+' контактов/мес'+(c.differentScope?' · '+c.options.filter(o=>p.members.has(o.sourceIndex)).map(o=>o.label).join(', '):'')));
-  if(c.sharedMedia)lines.push('\n📊 Общий охват: '+offerMediaText(c.options[0].media));
-  if(c.common.length)lines.push('\nУсловия: '+c.common.join('; '));
-  lines.push('\n💰 Стоимость по форматам:');
-  c.options.forEach(o=>lines.push(o.label+' — '+fmt(o.r.total)+' ₽ · 1 контакт: '+fmtCpc(o.r.cpc)+(!c.sharedMedia?'\nОхват: '+offerMediaText(o.media):'')+(o.specific.length?'\n'+o.specific.join('; '):'')));
-  lines.push('\nКлиент выбирает формат.');
-  lines.push(...tgCommonLines({st:c.results.flatMap(r=>r.st),sc:c.results.flatMap(r=>r.sc)}));
-  return lines.join('\n');
-}
+function tgText(){return offerTelegramMessage(offerComparison()).text;}
 
 function offerVisuals(c){
   const cell='padding:6px;vertical-align:top;text-align:center';let html='';

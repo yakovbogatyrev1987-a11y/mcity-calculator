@@ -352,6 +352,7 @@
 <script src="addresses.js"></script>
 <script src="assets/offer-variants.js"></script>
 <script src="assets/offer-layout.js"></script>
+<script src="assets/offer-telegram.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const fmt=n=>Math.round(n).toLocaleString("ru-RU");
@@ -758,155 +759,8 @@ function render(){
 }
 
 /* ---------- TELEGRAM ---------- */
-function tgSingleText(detailsOnly=false){
-  const r=calc(), m=S.manager, L=[];
-  const padR=(s,n)=>{s=String(s);return s+" ".repeat(Math.max(0,n-s.length));};
-  const padL=(s,n)=>{s=String(s);return " ".repeat(Math.max(0,n-s.length))+s;};
-  // моноширинная таблица: массив строк-массивов колонок, последняя колонка — по правому краю.
-  // lead=true → пустоту перед ценой заполняем тире-лидером, чтобы не было «провала»
-  const table=(rows,lead)=>{
-    if(!rows.length)return "";
-    const cols=rows[0].length, w=[];
-    for(let c=0;c<cols;c++)w[c]=Math.max(...rows.map(rw=>String(rw[c]).length));
-    const body=rows.map(rw=>rw.map((v,c)=>{
-      v=String(v);
-      if(c!==cols-1) return padR(v,w[c]);
-      const pad=w[c]-v.length;
-      if(lead && pad>2) return " "+"–".repeat(pad-2)+" "+v;   // « –––––– 30 475 ₽»
-      return padL(v,w[c]);
-    }).join("  ")).join("\n");
-    return "```\n"+body+"\n```";
-  };
-  // таблица с поколоночным выравниванием (aligns: 'L'/'R'); пустые колонки выкидываем
-  const alignTable=(rows,aligns)=>{
-    if(!rows.length)return "";
-    const cols=rows[0].length, keep=[];
-    for(let c=0;c<cols;c++) if(rows.some(rw=>String(rw[c]).trim()!=="")) keep.push(c);
-    const w={}; keep.forEach(c=>w[c]=Math.max(...rows.map(rw=>String(rw[c]).length)));
-    const body=rows.map(rw=>keep.map(c=>{
-      const v=String(rw[c]);
-      if(v==="" && aligns[c]==="R" && w[c]>2) return " "+"–".repeat(w[c]-2)+" ";  // тире-лидер вместо пустоты
-      return aligns[c]==="R"?padL(v,w[c]):padR(v,w[c]);
-    }).join("  ").replace(/\s+$/,"")).join("\n");
-    return "```\n"+body+"\n```";
-  };
-  // цена → 3 колонки: [было →] [итог] [скидка]. Итог («25 904 ₽» / «подарок») в общей колонке
-  const priceTriple=(x,disc)=> x.gift
-    ? (x.full>0 ? [fmt(x.full)+" ₽ →","подарок",""] : ["","подарок",""])
-    : (x.combo ? [fmt(x.full)+" ₽ →", fmt(x.line)+" ₽", "(КОМБО 490 ₽/экран)"]
-    : (disc>0 ? [fmt(x.line)+" ₽ →", fmt(rnd50(x.line*(1-disc/100)))+" ₽", "(скидка "+disc+"%)"]
-              : ["", fmt(x.line)+" ₽", ""]));
-
-  if(!detailsOnly){
-  L.push("Добрый день — составила для вас индивидуальное предложение с учётом пожеланий по охватам и расположению вашего бизнеса.");
-  if(S.client)L.push("Для: "+S.client);
-  }
-
-  if(r.stM){   // акция «2 месяца»
-    L.push("\n🖼️ Стенды в лифтах · акция на 2 месяца");
-    r.stM.forEach((M,mi)=>{ if(!M.st.length)return;
-      L.push("\n🗓️ "+M.label+" (скидка по району):");
-      L.push(alignTable(M.st.map(x=>{const t=priceTriple(x,x.disc);return [x.name, x.fmt, wStend(x.count), t[0], t[1], t[2]];}),["L","L","L","R","R","L"]));
-      if(mi===0&&r.posSum)L.push("⭐ Позиционирование ("+posBreakText(r.posBreak)+"): +"+fmt(r.posSum)+" ₽");
-      L.push("Итого за "+M.label.toLowerCase()+": "+fmt(M.total)+" ₽");
-    });
-  } else if(r.st.length){
-    L.push("\n🖼️ Стенды в лифтах");
-    L.push(alignTable(r.st.map(x=>{const t=priceTriple(x,x.disc);return [x.name, x.fmt, wStend(x.count), t[0], t[1], t[2]];}),["L","L","L","R","R","L"]));
-    if(r.posSum)L.push("⭐ Позиционирование ("+posBreakText(r.posBreak)+"): +"+fmt(r.posSum)+" ₽");
-    if(S.standsPeriods>1)L.push("Срок: "+S.standsPeriods+" × 30 дней");
-    if(r.standsDiscSum>0)L.push("Скидка на стенды"+r.standsDiscLabel+": −"+fmt(r.standsDiscSum)+" ₽");
-  }
-  if(r.scM){   // акция «2 месяца» по экранам
-    L.push("\n📺 Экраны в лифтах · акция на 2 месяца");
-    L.push("Интенсивность: "+CFG.intensity[S.intensity].label+"/сутки");
-    r.scM.forEach((M,mi)=>{ if(!M.sc.length)return;
-      L.push("\n🗓️ "+M.label+":");
-      L.push(alignTable(M.sc.map(x=>{const t=priceTriple(x,M.disc);return [x.name, wScreen(x.count), t[0], t[1], t[2]];}),["L","L","R","R","L"]));
-      if(mi===0&&r.videoCost)L.push("+ видеоролик: "+fmt(r.videoCost)+" ₽");
-      if(M.disc>0)L.push("Скидка "+M.disc+"%: −"+fmt(M.discSum)+" ₽");
-    });
-  } else if(r.sc.length){
-    L.push("\n📺 Экраны в лифтах");
-    if(r.comboActive)L.push("🔥 Акция КОМБО (стенды + экраны): экраны по 490 ₽/экран. Элитные ЖК — по обычному прайсу.");
-    L.push("Интенсивность: "+CFG.intensity[S.intensity].label+"/сутки, "+S.screensMonths+" "+plural(S.screensMonths,"месяц","месяца","месяцев"));
-    L.push(alignTable(r.sc.map(x=>{const t=priceTriple(x,x.disc);return [x.name, wScreen(x.count), t[0], t[1], t[2]];}),["L","L","R","R","L"]));
-    if(r.videoCost)L.push("+ видеоролик: "+fmt(r.videoCost)+" ₽");
-    if(r.scDiscSum>0)L.push("Скидка на экраны"+r.screensDiscLabel+": −"+fmt(r.scDiscSum)+" ₽");
-  }
-
-  L.push("");
-  if(r.benefit>0){
-    L.push("💰 Стоимость и выгода:");
-    L.push(table([
-      ["Цена без скидок", fmt(r.fullNoPromo)+" ₽"],
-      ["Ваша цена",       fmt(r.total)+" ₽"],
-      ["ВАША ВЫГОДА",     fmt(r.benefit)+" ₽"]
-    ]));
-  } else {
-    L.push("💎 ИТОГО: "+fmt(r.total)+" ₽");
-  }
-  if(r.contacts>0){
-    L.push("\n📊 Покупателей: "+fmt(r.totalRes));
-    L.push("👁️ Зрительных контактов в месяц: "+fmt(r.contacts)+" (в день: "+fmt(r.contacts/30)+")");
-    L.push("🎯 Стоимость 1 контакта: "+fmt2(r.cpc)+" ₽");
-  }
-  if(detailsOnly)return L.join("\n");
-  return L.concat(tgCommonLines(calc())).join("\n");
-}
-
-function tgCommonLines(r){
-  const L=[],m=S.manager;
-  if(S.sfera!==""&&S.pics.size){
-    const sf=SFERI[+S.sfera];
-    const base=location.protocol==="file:"?"":location.href.replace(/[?#].*$/,"").replace(/[^/]*$/,"");
-    L.push("\n📸 Примеры наших работ («"+sf.name+"»):");
-    [...S.pics].forEach(idx=>L.push(base+sf.imgs[idx]));
-  }
-  // Адреса размещения — отдельная ссылка на каждый район/объект (полный список в TG слишком объёмный)
-  if(typeof ADDR!=="undefined" && (r.st.some(x=>ADDR.stands[x.name])||r.sc.some(x=>ADDR.screens[x.name]))){
-    const abase=location.protocol==="file:"?"":location.href.replace(/[?#].*$/,"").replace(/[^/]*$/,"");
-    const hasSlug=typeof ASLUG!=="undefined";
-    L.push("\n🏠 Адреса размещения и охват по домам:");
-    [...new Set(r.st.map(x=>x.name))].forEach(nm=>{if(ADDR.stands[nm]&&hasSlug&&ASLUG.stands[nm])L.push("📍 "+nm+": "+abase+"a.html?s="+ASLUG.stands[nm]);});
-    [...new Set(r.sc.map(x=>x.name))].forEach(nm=>{if(ADDR.screens[nm]&&hasSlug&&ASLUG.screens[nm])L.push("📍 "+nm+": "+abase+"a.html?e="+ASLUG.screens[nm]);});
-  }
-  // карта под выбор: стенды → карта стендов, экраны → карта экранов, оба → обе
-  const mapScreens=CFG.company.mapScreens||CFG.company.map;
-  if(r.st.length&&r.sc.length){
-    L.push("\n🗺️ Карта стендов: "+CFG.company.map);
-    L.push("🗺️ Карта экранов: "+mapScreens);
-  } else if(r.sc.length){
-    L.push("\n🗺️ Карта размещений (экраны): "+mapScreens);
-  } else {
-    L.push("\n🗺️ Карта размещений: "+CFG.company.map);
-  }
-  L.push("");
-  const c=[]; if(m.name)c.push(m.name); if(m.phone)c.push("📞 "+m.phone);
-  if(m.tg)c.push("✈️ "+m.tg); if(m.max)c.push("MAX: "+m.max); if(m.email)c.push("✉️ "+m.email);
-  if(c.length)L.push(c.join("  ·  "));
-  L.push(CFG.company.site);
-  return L;
-}
-
-// HTML-версия для буфера обмена: таблицы → <pre> (моноширинно), строки-адреса → ссылка-слово.
-// При вставке в Telegram на компьютере ссылка становится кликабельным словом «Открыть адреса».
-function tgHtml(plain){
-  const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-  const lines=plain.split("\n"); let out="", inCode=false, buf=[];
-  for(const ln of lines){
-    if(ln.trim()==="```"){
-      if(!inCode){inCode=true;buf=[];}
-      else{inCode=false;out+="<pre>"+esc(buf.join("\n"))+"</pre>";}
-      continue;
-    }
-    if(inCode){buf.push(ln);continue;}
-    const m=ln.match(/^(📍 .*?: )(https?:\/\/\S*a\.html\?[se]=\S+)$/);
-    if(m){out+=esc(m[1])+'<a href="'+m[2]+'">Открыть адреса</a><br>';continue;}
-    out+=esc(ln)+"<br>";
-  }
-  return out;
-}
+// Для предпросмотра используется тот же HTML, что попадает в буфер обмена.
+function tgHtml(){return offerTelegramMessage(offerComparison()).html;}
 
 /* ---------- PDF ---------- */
 function buildSinglePrint(partsOnly=false){
@@ -1378,11 +1232,11 @@ function bind(){
     const imgs=[...document.querySelectorAll("#printArea img")];
     Promise.race([imgsReady(imgs),new Promise(r=>setTimeout(r,15000))]).then(()=>exportWord().then(()=>toast("Word скачан ✓")).catch(()=>toast("Не удалось собрать Word")));});
   $("#btnTg").addEventListener("click",async()=>{if(!validateOffer())return;
-    const txt=tgText();
+    const message=offerTelegramMessage(offerComparison()),txt=message.text;
     // Кладём и HTML (ссылка-слово для Telegram на ПК), и обычный текст (запасной, для телефона)
     try{
       if(navigator.clipboard&&window.ClipboardItem){
-        const html=tgHtml(txt);
+        const html=message.html;
         await navigator.clipboard.write([new ClipboardItem({
           "text/html":new Blob([html],{type:"text/html"}),
           "text/plain":new Blob([txt],{type:"text/plain"})
