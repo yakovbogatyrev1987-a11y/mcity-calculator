@@ -1169,6 +1169,15 @@ async function exportWord(){
   const liveDims=[...document.querySelectorAll("#printArea img")].map(im=>({nw:im.naturalWidth,nh:im.naturalHeight}));
   const tmp=document.createElement("div");
   tmp.innerHTML=$("#printArea").innerHTML;
+  // В Word строки часто выше, поэтому длинную географию переносим раньше.
+  const layoutRoot=tmp.querySelector('[data-offer-layout]');
+  if(layoutRoot){
+    const comparison=offerComparison();
+    if(comparison.places.length>4){
+      const rest=[...layoutRoot.children].filter(el=>!el.matches('[data-offer-conditions],[data-offer-geography-page],[data-offer-terms-page]')).map(el=>el.outerHTML).join('');
+      tmp.innerHTML=offerBalancedLayout(comparison,true)+rest+'</div>';
+    }
+  }
   // фото → base64 + размер под страницу. Порядок img в клоне совпадает с #printArea
   const photos=[...tmp.querySelectorAll("img")];
   for(let i=0;i<photos.length;i++){
@@ -1206,7 +1215,7 @@ async function exportWord(){
     const color=rgb?'#'+rgb.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join(''):'#172c3c';
     value.innerHTML='<font color="'+color+'">'+value.innerHTML+'</font>';
   });
-  tmp.querySelectorAll('[data-offer-visuals-page],[data-offer-addresses]').forEach(section=>{
+  tmp.querySelectorAll('[data-offer-geography-page],[data-offer-terms-page],[data-offer-visuals-page],[data-offer-addresses]').forEach(section=>{
     // В Word разрыв надёжно задаётся абзацем, а не контейнером div.
     const page=document.createElement('p');page.style.cssText='page-break-before:always;margin:0;font-size:1pt;line-height:1pt';page.textContent='\u00a0';
     section.before(page);section.style.pageBreakBefore='auto';section.style.breakBefore='auto';

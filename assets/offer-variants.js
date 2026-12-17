@@ -163,6 +163,6 @@ function buildPrint(){
   const c=offerComparison(),parts=OFFER.items.map(state=>withOfferState(state,()=>buildSinglePrint(true)));
   const addresses=new Map();parts.forEach(p=>p.addressBlocks.forEach(b=>addresses.set(b.key,b.html)));
   const addressHtml=addresses.size?'<div data-offer-addresses style="page-break-before:always;break-before:page">'+parts[0].addressHeading+[...addresses.values()].join('')+'</div>':'';
-  $('#printArea').innerHTML=offerLayout(c)+
+  $('#printArea').innerHTML=offerBalancedLayout(c)+
     '<div data-offer-visuals-page style="page-break-before:always;break-before:page">'+offerVisuals(c)+parts[0].pics+'</div>'+addressHtml+'</div>';
 }
