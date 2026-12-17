@@ -351,6 +351,7 @@
 <script src="sferi.js"></script>
 <script src="addresses.js"></script>
 <script src="assets/offer-variants.js"></script>
+<script src="assets/offer-layout.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const fmt=n=>Math.round(n).toLocaleString("ru-RU");
@@ -1193,12 +1194,23 @@ async function exportWord(){
   }
   // flex → таблицы
   flexToTables(tmp);
-  const addresses=tmp.querySelector('[data-offer-addresses]');
-  if(addresses){
+  // Word читает рамки и внутренние отступы вложенных карточек через HTML-атрибуты.
+  tmp.querySelectorAll('[data-offer-price-card]').forEach(card=>{
+    card.setAttribute('border','1');card.setAttribute('bordercolor','#dbe1e6');card.setAttribute('cellpadding','14');
+    const cell=card.rows[0].cells[0];cell.style.border='1px solid #dbe1e6';
+  });
+  const metrics=tmp.querySelector('[data-offer-media]');
+  if(metrics){metrics.setAttribute('cellpadding','16');metrics.querySelectorAll('table').forEach(t=>t.setAttribute('cellpadding','12'));}
+  tmp.querySelectorAll('[data-offer-price-value]').forEach(value=>{
+    const rgb=value.style.color.match(/\d+/g);
+    const color=rgb?'#'+rgb.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join(''):'#172c3c';
+    value.innerHTML='<font color="'+color+'">'+value.innerHTML+'</font>';
+  });
+  tmp.querySelectorAll('[data-offer-visuals-page],[data-offer-addresses]').forEach(section=>{
     // В Word разрыв надёжно задаётся абзацем, а не контейнером div.
     const page=document.createElement('p');page.style.cssText='page-break-before:always;margin:0;font-size:1pt;line-height:1pt';page.textContent='\u00a0';
-    addresses.before(page);addresses.style.pageBreakBefore='auto';addresses.style.breakBefore='auto';
-  }
+    section.before(page);section.style.pageBreakBefore='auto';section.style.breakBefore='auto';
+  });
   // Word/Writer надёжнее учитывают HTML-атрибут ширины, чем только CSS.
   tmp.querySelectorAll('table').forEach(t=>{
     if(t.style.width==='100%')t.setAttribute('width','100%');

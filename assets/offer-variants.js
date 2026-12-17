@@ -161,25 +161,8 @@ function offerVisuals(c){
 function buildPrint(){
   if(OFFER.items.length===1){buildSinglePrint();return;}
   const c=offerComparison(),parts=OFFER.items.map(state=>withOfferState(state,()=>buildSinglePrint(true)));
-  const title=t=>`<div style="background:#e21f2b;color:#fff;font-size:14px;font-weight:800;padding:7px 10px;margin:13px 0 8px;page-break-after:avoid">${t}</div>`;
-  const cell='padding:7px 8px;border:1px solid #e6e8ec;font-size:12px';
-  const head=labels=>'<tr>'+labels.map(t=>`<th style="${cell};background:#1b1f27;color:#fff;text-align:left">${t}</th>`).join('')+'</tr>';
-  const geography=title('Размещение и охват')+'<table width="100%" style="width:100%;border-collapse:collapse">'+
-    head(['Район / объект','Стендов / экранов','Охват, жителей','Контактов / мес',...(c.differentScope?['Форматы']:[])])+
-    c.places.map(p=>`<tr><td style="${cell}">${offerEsc(p.name)}</td><td style="${cell}">${p.kind==='stand'?wStend(p.count):wScreen(p.count)}</td><td style="${cell}">${fmt(p.res)}</td><td style="${cell}">${fmt(p.contacts)}</td>`+(c.differentScope?`<td style="${cell}">${c.options.filter(o=>p.members.has(o.sourceIndex)).map(o=>offerEsc(o.label)).join(', ')}</td>`:'')+'</tr>').join('')+'</table>';
-  const media=c.sharedMedia?'<div data-offer-media style="margin:9px 0;page-break-inside:avoid"><div style="font-size:12px;font-weight:700;margin-bottom:5px">Общий охват размещения</div><table width="100%" style="width:100%;border-collapse:collapse">'+
-    head([...(c.options[0].media.stands?['Стендов']:[]),...(c.options[0].media.screens?['Экранов']:[]),'Жителей','Контактов / мес','Контактов / день'])+
-    '<tr>'+[...(c.options[0].media.stands?[c.options[0].media.stands]:[]),...(c.options[0].media.screens?[c.options[0].media.screens]:[]),c.options[0].media.res,c.options[0].media.month,c.options[0].media.day].map(v=>`<td style="${cell};font-weight:700">${fmt(v)}</td>`).join('')+'</tr></table></div>':'';
-  const differentTerms=c.options.some(o=>o.specific.length);
-  const prices=title('Стоимость по форматам')+'<table width="100%" style="width:100%;border-collapse:collapse;page-break-inside:avoid">'+
-    head(['Формат',...(differentTerms?['Отличия в условиях']:[]),...(!c.sharedMedia?['Охват']:[]),'Стоимость','1 контакт'])+
-    c.options.map(o=>`<tr><td style="${cell};font-weight:700">${offerEsc(o.label)}</td>`+(differentTerms?`<td style="${cell};font-size:11px">${o.specific.map(offerEsc).join('<br>')}</td>`:'')+
-      (!c.sharedMedia?`<td style="${cell};font-size:11px">${offerEsc(offerMediaText(o.media))}</td>`:'')+
-      `<td style="${cell};white-space:nowrap">${o.r.benefit>0?`<div style="color:#999;font-size:11px;text-decoration:line-through">${fmt(o.r.fullNoPromo)} ₽</div>`:''}<b style="color:#e21f2b">${fmt(o.r.total)} ₽</b></td><td style="${cell};white-space:nowrap">${fmtCpc(o.r.cpc)}</td></tr>`).join('')+'</table>';
-  const conditions='<div data-offer-conditions style="page-break-inside:avoid">'+geography+media+
-    (c.common.length?'<p style="font-size:12px;margin:10px 0"><b>Условия:</b> '+c.common.map(offerEsc).join('; ')+'.</p>':'')+prices+
-    '<p style="font-size:12px;color:#666;margin:7px 0">Выберите подходящий формат размещения.</p>'+parts[0].end+'</div>';
   const addresses=new Map();parts.forEach(p=>p.addressBlocks.forEach(b=>addresses.set(b.key,b.html)));
   const addressHtml=addresses.size?'<div data-offer-addresses style="page-break-before:always;break-before:page">'+parts[0].addressHeading+[...addresses.values()].join('')+'</div>':'';
-  $('#printArea').innerHTML=parts[0].open+parts[0].header+parts[0].client+conditions+offerVisuals(c)+parts[0].pics+addressHtml+'</div>';
+  $('#printArea').innerHTML=offerLayout(c)+
+    '<div data-offer-visuals-page style="page-break-before:always;break-before:page">'+offerVisuals(c)+parts[0].pics+'</div>'+addressHtml+'</div>';
 }
