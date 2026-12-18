@@ -23,7 +23,13 @@ function buildPdfDefinition(){
     if(t==='title')node={text:b[1],alignment:'center',bold:true,fontSize:14,margin:[0,0,0,2]};
     else if(t==='sub')node={text:b[1],alignment:'center',fontSize:12,margin:[0,0,0,7]};
     else if(t==='citydate')node={columns:[{text:b[1]},{text:b[2],alignment:'right'}],margin:[0,8,0,8]};
-    else if(t==='h')node={text:b[1],alignment:'center',bold:true,margin:[0,8,0,5],headlineLevel:1};
+    else if(t==='h'){
+      node={text:b[1],alignment:'center',bold:true,margin:[0,8,0,5],headlineLevel:1};
+      if(blocks[i+1]&&blocks[i+1][0]==='sigtable'){
+        const sig=blocks[++i];
+        node={unbreakable:true,stack:[node,signatures(sig[1],sig[2])]};
+      }
+    }
     else if(t==='p')node={text:b[1],alignment:'justify',margin:[0,0,0,4]};
     else if(t==='apphdr')node={text:b[1],alignment:'right',margin:[0,0,0,1]};
     else if(t==='center'){
