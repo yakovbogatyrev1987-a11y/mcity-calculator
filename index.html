@@ -350,9 +350,14 @@
 <script src="data.js"></script>
 <script src="sferi.js"></script>
 <script src="addresses.js"></script>
-<script src="assets/offer-variants.js"></script>
+<script src="assets/offer-variants.js?v=20261222"></script>
 <script src="assets/offer-layout.js"></script>
 <script src="assets/offer-telegram.js"></script>
+<script src="assets/offer-single-layout.js"></script>
+<script src="assets/offer-print-pagination.js"></script>
+<script src="assets/offer-stands-layout.js"></script>
+<script src="assets/offer-screens-layout.js"></script>
+<script src="assets/offer-package-comparison.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const fmt=n=>Math.round(n).toLocaleString("ru-RU");
@@ -764,128 +769,8 @@ function tgHtml(){return offerTelegramMessage(offerComparison()).html;}
 
 /* ---------- PDF ---------- */
 function buildSinglePrint(partsOnly=false){
-  const r=calc(), m=S.manager, today=new Date().toLocaleDateString("ru-RU"), RED="#e21f2b";
-  const sec=t=>`<div style="background:${RED};color:#fff;font-weight:800;font-size:15px;padding:8px 14px;border-radius:7px;margin:22px 0 12px">${t}</div>`;
-  const th=`background:#1b1f27;color:#fff;font-size:12px;text-align:left;padding:8px 10px`;
-  const td=`padding:8px 10px;border-bottom:1px solid #e6e8ec;font-size:13px`;
-  const mediaCard=(t,v)=>`<div style="flex:1;min-width:120px;background:#f6f8fb;border:1px solid #e2e6ec;border-radius:10px;padding:12px 14px;page-break-inside:avoid;break-inside:avoid;display:flex;flex-direction:column">
-    <div style="color:#666;font-size:12px;flex:1 1 auto;margin-bottom:4px">${t}</div><div style="font-size:20px;font-weight:800;color:${RED};line-height:1.1">${v}</div></div>`;
-  const dS=r.standsDisc||0, dC=r.screensDisc||0;
-  // ячейка цены: при скидке показываем старую цену (зачёркнута) и новую рядом
-  const priceCell=(val,disc)=> disc>0
-    ? `<span style="color:#9aa0a8;font-weight:400;text-decoration:line-through">${fmt(val)} ₽</span> <span style="color:${RED};font-weight:800">${fmt(rnd50(val*(1-disc/100)))} ₽</span>`
-    : `${fmt(val)} ₽`;
-  // ячейка подарка: зачёркнутая полная цена + «подарок»
-  const giftCell=full=> full>0
-    ? `<span style="color:#9aa0a8;font-weight:400;text-decoration:line-through">${fmt(full)} ₽</span> <span style="color:#1a9e6c;font-weight:700">подарок</span>`
-    : `<span style="color:#1a9e6c;font-weight:700">подарок</span>`;
-
-  const stdSel=r.st.some(x=>!isSouth(x.i)), southSel=r.st.some(x=>isSouth(x.i));
-
-  const standsRows=(list,disc,withPos)=>`<table style="width:100%;border-collapse:collapse;margin-bottom:6px">
-      <tr><th style="${th}">Локация</th><th style="${th}">Формат</th><th style="${th};text-align:right">Покупателей</th>
-      <th style="${th};text-align:right">Контактов/мес</th><th style="${th};text-align:right">Стоимость</th></tr>`+
-      list.map(x=>`<tr><td style="${td}">${x.name}<br><span style="color:#888;font-size:11px">${wStend(x.count)}</span></td>
-        <td style="${td};font-weight:700">${x.fmt}${x.gift?' <span style="color:#1a9e6c">🎁</span>':''}</td>
-        <td style="${td};text-align:right">${x.res?fmt(x.res):'—'}</td>
-        <td style="${td};text-align:right">${x.res?fmt(x.contacts):'—'}</td>
-        <td style="${td};text-align:right;font-weight:700">${x.gift?giftCell(x.full):priceCell(x.line,x.disc!=null?x.disc:disc)}${x.disc>0?' <span style="color:'+RED+';font-size:10px">−'+x.disc+'%</span>':''}</td></tr>`).join("")+
-      (withPos&&r.posSum?`<tr><td style="${td}" colspan="4">⭐ Позиционирование на плакате (${posBreakText(r.posBreak)})</td><td style="${td};text-align:right;font-weight:700">${priceCell(r.posSum,disc)}</td></tr>`:"")+`</table>`;
-  let standsHtml="", visualHtml="";   // visualHtml — матрица + фото: выводится ПОД итогами
-  if(r.st.length){
-    if(r.stM){
-      standsHtml+=sec("Стенды в лифтах · акция на 2 месяца");
-      r.stM.forEach((M,mi)=>{ if(!M.st.length)return;
-        standsHtml+=`<div style="font-weight:800;font-size:14px;margin:12px 0 4px">🗓️ ${M.label} <span style="font-weight:400;font-size:12px;color:#888">— скидка по району</span></div>`+standsRows(M.st,0,mi===0);
-        if(M.st.length>1)standsHtml+=`<div style="font-weight:800;font-size:13px;margin:2px 0 8px;text-align:right;border-top:1px solid #e6e8ec;padding-top:6px">Итого за ${M.label.toLowerCase()}: ${fmt(M.total)} ₽</div>`;
-      });
-      if(r.giftStands>0)standsHtml+=`<div style="color:#1a9e6c;font-size:12px">🎁 Акция: ${r.giftStands} ${plural(r.giftStands,"район","района","районов")} в подарок.</div>`;
-      standsHtml+=`<div style="font-weight:800;font-size:13px;margin:6px 0 2px;text-align:right">Всего стендов: ${fmt(r.standsUnits)}</div>`;
-    } else {
-      standsHtml+=sec("Стенды в лифтах")+standsRows(r.st,dS,true)+`<div style="font-weight:800;font-size:13px;margin:6px 0 2px;text-align:right">Всего стендов: ${fmt(r.standsUnits)}</div>`;
-      if(r.giftStands>0)standsHtml+=`<div style="color:#1a9e6c;font-size:12px">🎁 Акция: ${r.giftStands} ${plural(r.giftStands,"район","района","районов")} в подарок.</div>`;
-      if(S.standsPeriods>1)standsHtml+=`<div style="color:#666;font-size:12px">Срок: ${S.standsPeriods} × 30 дней (−7 дней в подарок на период).</div>`;
-    }
-    // позиционирование (матрица) + фото «как выглядит реклама» — в один ряд, одного размера
-    const PH=190; // одинаковая высота матрицы и фото в PDF
-    const matH=svg=>svg.replace("<svg ",`<svg style="height:${PH}px;width:auto" `);
-    const blocks=[];
-    if(stdSel)blocks.push({t:'Обычные стенды',mat:S.slotsStd.size?matrixSVG('std',S.slotsStd,false):'',photo:'assets/board_stend.jpg'});
-    if(southSel)blocks.push({t:'Южный берег / Образцово',mat:S.slotsSouth.size?matrixSVG('south',S.slotsSouth,false):'',photo:'assets/board_south.jpg'});
-    blocks.forEach(b=>{
-      if(b.mat){
-        // позиционирование выбрано → матрица и фото в один ряд, одного размера
-        visualHtml+=`<div style="margin-top:14px;page-break-inside:avoid"><div style="font-weight:700;font-size:13px;margin-bottom:6px">${b.t}</div>
-          <div style="display:flex;gap:16px;align-items:flex-start;justify-content:center;flex-wrap:wrap">
-            <div style="flex:1;min-width:220px;text-align:center"><div style="font-size:11px;color:#888;margin-bottom:5px">Примерное место (позиционирование)</div>
-              <div style="height:${PH}px;display:flex;align-items:center;justify-content:center">${matH(b.mat)}</div></div>
-            <div style="flex:1;min-width:220px;text-align:center"><div style="font-size:11px;color:#888;margin-bottom:5px">Как выглядит реклама в лифте</div>
-              <div style="height:${PH}px;display:flex;align-items:center;justify-content:center"><img src="${b.photo}" style="height:${PH}px;max-width:100%;object-fit:contain;border-radius:8px;border:1px solid #ddd"></div></div>
-          </div></div>`;
-      } else {
-        // без позиционирования → фото крупнее и по центру
-        visualHtml+=`<div style="margin-top:14px;page-break-inside:avoid;text-align:center"><div style="font-weight:700;font-size:13px;margin-bottom:6px">${b.t}</div>
-          <div style="font-size:11px;color:#888;margin-bottom:5px">Как выглядит реклама в лифте</div>
-          <img src="${b.photo}" style="height:340px;max-width:100%;object-fit:contain;border-radius:8px;border:1px solid #ddd"></div>`;
-      }
-    });
-  }
-
-  const screensRows=(list,disc,withVideo)=>`<table style="width:100%;border-collapse:collapse">
-      <tr><th style="${th}">Дом / БЦ</th><th style="${th};text-align:right">Экранов</th><th style="${th};text-align:right">Покупателей</th>
-      <th style="${th};text-align:right">Контактов/мес</th><th style="${th};text-align:right">Стоимость</th></tr>`+
-      list.map(x=>`<tr><td style="${td}">${x.name}${x.gift?' <span style="color:#1a9e6c">🎁</span>':''}</td><td style="${td};text-align:right">${x.count}</td>
-        <td style="${td};text-align:right">${x.res?fmt(x.res):'—'}</td>
-        <td style="${td};text-align:right">${x.res?fmt(x.contacts):'—'}</td>
-        <td style="${td};text-align:right;font-weight:700">${x.gift?giftCell(x.full):x.combo?`<span style="color:#9aa0a8;font-weight:400;text-decoration:line-through">${fmt(x.full)} ₽</span> <span style="color:${RED};font-weight:800">${fmt(x.line)} ₽</span> <span style="color:${RED};font-size:10px">КОМБО</span>`:priceCell(x.line,x.disc!=null?x.disc:disc)}${x.disc>0?' <span style="color:'+RED+';font-size:10px">−'+x.disc+'%</span>':''}</td></tr>`).join("")+
-      (withVideo&&r.videoCost?`<tr><td style="${td}" colspan="4">Разработка видеоролика${S.videoFix>0?' + '+S.videoFix+' корректировки':''}</td><td style="${td};text-align:right;font-weight:700">${priceCell(r.videoCost,disc)}</td></tr>`:"")+`</table>`;
-  let screensHtml="";
-  if(r.sc.length){
-    if(r.scM){
-      screensHtml+=sec("Экраны в лифтах · акция на 2 месяца");
-      screensHtml+=`<div style="color:#444;font-size:13px;margin-bottom:8px">Интенсивность: <b>${CFG.intensity[S.intensity].label} в сутки</b> · ролик до 10 сек</div>`;
-      r.scM.forEach((M,mi)=>{ if(!M.sc.length)return;
-        screensHtml+=`<div style="font-weight:800;font-size:14px;margin:12px 0 4px">🗓️ ${M.label}</div>`+screensRows(M.sc,M.disc,mi===0);
-        if(M.disc>0)screensHtml+=`<div style="color:${RED};font-size:12px;margin-bottom:4px;text-align:right">Скидка ${M.disc}%: −${fmt(M.discSum)} ₽</div>`;
-        if(M.sc.length>1)screensHtml+=`<div style="font-weight:800;font-size:13px;margin:2px 0 8px;text-align:right;border-top:1px solid #e6e8ec;padding-top:6px">Итого за ${M.label.toLowerCase()}: ${fmt(M.base-M.discSum)} ₽</div>`;
-      });
-      if(r.giftScreens>0)screensHtml+=`<div style="color:#1a9e6c;font-size:12px;margin-top:4px">🎁 Акция: ${r.giftScreens} ${plural(r.giftScreens,"объект","объекта","объектов")} в подарок.</div>`;
-    } else {
-      screensHtml+=sec("Экраны в лифтах · элитные дома");
-      screensHtml+=`<div style="color:#444;font-size:13px;margin-bottom:8px">Интенсивность: <b>${CFG.intensity[S.intensity].label} в сутки</b> · срок: <b>${S.screensMonths} ${plural(S.screensMonths,"месяц","месяца","месяцев")}</b> · ролик до 10 сек</div>`;
-      if(r.comboActive)screensHtml+=`<div style="color:${RED};font-size:12px;margin-bottom:8px">🔥 Акция КОМБО (стенды + экраны): размещение на экранах — <b>490 ₽/экран</b>. В акции не участвуют элитные ЖК (Удачный, Арбан Смарт, Александровский, Скандис Озеро, Сити Квартал Бограда, Лазурный, Академгородок, Парковый, Южный Берег) — они по обычному прайсу.</div>`;
-      screensHtml+=screensRows(r.sc,dC,true);
-      if(r.giftScreens>0)screensHtml+=`<div style="color:#1a9e6c;font-size:12px;margin-top:4px">🎁 Акция: ${r.giftScreens} ${plural(r.giftScreens,"объект","объекта","объектов")} в подарок.</div>`;
-    }
-    // фото экрана — ПОД итогами, после матрицы/фото стендов (как у стендов)
-    visualHtml+=`<div style="margin-top:14px;page-break-inside:avoid;break-inside:avoid;text-align:center"><div style="font-weight:700;font-size:13px;margin-bottom:6px">Экраны в лифтах</div>
-      <img src="assets/screen.jpg" style="max-height:360px;max-width:60%;border-radius:8px;border:1px solid #ddd">
-      <div style="color:#888;font-size:11px;margin-top:4px">Как выглядит реклама: экран 21,5″ Full HD в лифте элитного дома</div></div>`;
-  }
-
-  const totalHtml=`${sec("Стоимость и эффективность")}
-    <table style="width:100%;border-collapse:collapse;font-size:15px">
-      ${r.base!==r.total?`<tr><td style="${td}">Стоимость размещения</td><td style="${td};text-align:right">${fmt(r.base)} ₽</td></tr>`:""}
-      ${r.standsDiscSum>0?`<tr><td style="${td};color:${RED}">Скидка на стенды${r.twoM?' (акция, по районам)':r.standsDiscLabel}</td><td style="${td};text-align:right;color:${RED}">−${fmt(r.standsDiscSum)} ₽</td></tr>`:""}
-      ${r.scDiscSum>0?`<tr><td style="${td};color:${RED}">Скидка на экраны${r.twoScr?' (по месяцам)':r.screensDiscLabel}</td><td style="${td};text-align:right;color:${RED}">−${fmt(r.scDiscSum)} ₽</td></tr>`:""}
-      <tr><td style="padding:12px 10px;border-top:2px solid #111;font-size:20px;font-weight:800">ИТОГО</td>
-      <td style="padding:12px 10px;border-top:2px solid #111;font-size:20px;font-weight:800;text-align:right;color:${RED}">${fmt(r.total)} ₽</td></tr>
-    </table>
-    ${r.benefit>0?`<div style="margin-top:14px;background:#eafaf2;border:1px solid #9fe3c4;border-radius:10px;padding:14px 16px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;page-break-inside:avoid;break-inside:avoid">
-      <div style="flex:1;min-width:140px"><div style="color:#666;font-size:12px">Цена без акций и скидок</div>
-        <div style="font-size:18px;font-weight:700;color:#999;text-decoration:line-through">${fmt(r.fullNoPromo)} ₽</div></div>
-      <div style="flex:1;min-width:120px"><div style="color:#666;font-size:12px">Ваша цена</div>
-        <div style="font-size:18px;font-weight:800">${fmt(r.total)} ₽</div></div>
-      <div style="flex:1;min-width:140px;text-align:right"><div style="color:#1a9e6c;font-size:12px;font-weight:700">ВАША ВЫГОДА</div>
-        <div style="font-size:24px;font-weight:900;color:#1a9e6c">−${fmt(r.benefit)} ₽</div></div>
-    </div>${(r.giftStands+r.giftScreens)>0?`<div style="color:#1a9e6c;font-size:12px;margin-top:6px">🎁 В выгоду входят бесплатные размещения по акции${(r.standsDiscSum+r.scDiscSum)>0?' и скидки':''}.</div>`:""}`:""}
-    ${r.contacts>0?`<div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;page-break-inside:avoid;break-inside:avoid">
-      ${mediaCard("Зрительных контактов в месяц",fmt(r.contacts))}
-      ${mediaCard("Зрительных контактов в день",fmt(r.contacts/30))}
-      ${mediaCard("Покупателей (всего)",fmt(r.totalRes))}
-      ${mediaCard("Стоимость 1 контакта",fmtCpc(r.cpc))}
-    </div><div style="color:#888;font-size:11px;margin-top:8px">Зрительный контакт — один контакт жителя с рекламой. Каждый житель пользуется лифтом минимум 2 раза в день (×60 в месяц).</div>`:""}`;
-
+  const r=calc(), today=new Date().toLocaleDateString("ru-RU");
+  const sec=t=>`<div style="background:#e21f2b;color:#fff;font-weight:800;font-size:15px;padding:8px 14px;border-radius:7px;margin:22px 0 12px">${t}</div>`;
   let picsHtml="";
   if(S.sfera!==""&&S.pics.size){const sf=SFERI[+S.sfera];
     picsHtml+=sec("Примеры наших работ · "+sf.name);
@@ -894,7 +779,6 @@ function buildSinglePrint(partsOnly=false){
   }
 
   // Подробные адреса выбранных районов/объектов — в самом низу КП
-  let addrHtml="";
   const aTh=`background:#1b1f27;color:#fff;font-size:10px;text-align:left;padding:5px 7px`;
   const aTd=`padding:3px 7px;border-bottom:1px solid #e6e8ec;font-size:10px;line-height:1.25`;
   const aTot=`padding:4px 7px;font-size:10px;font-weight:800;background:#fff7c2;border-top:2px solid #111`;
@@ -931,34 +815,20 @@ function buildSinglePrint(partsOnly=false){
       </table></div>`; };
   const hasADDR=typeof ADDR!=="undefined";
   const uniqStandNames=[...new Set(r.st.map(x=>x.name))];   // без дублей (в акции районы могут повторяться по месяцам)
-  const standAddr=hasADDR?uniqStandNames.map(nm=>ADDR.stands[nm]?addrStandTable(nm,ADDR.stands[nm]):"").join(""):"";
   const uniqScreenNames=[...new Set(r.sc.map(x=>x.name))];
-  const screenAddr=hasADDR?uniqScreenNames.map(nm=>ADDR.screens[nm]?addrScreenTable(nm,ADDR.screens[nm]):"").join(""):"";
   const addressHeading=sec("Адреса размещения и охват")+
     `<div style="color:#666;font-size:12px;margin:-4px 0 2px">Полный список адресов по выбранным районам и объектам: количество рамок / мониторов, жителей и зрительных контактов в месяц (жители × 60).</div>`;
   const addressBlocks=hasADDR?[
     ...uniqStandNames.filter(n=>ADDR.stands[n]).map(n=>({key:'stand|'+n,html:addrStandTable(n,ADDR.stands[n])})),
     ...uniqScreenNames.filter(n=>ADDR.screens[n]).map(n=>({key:'screen|'+n,html:addrScreenTable(n,ADDR.screens[n])}))
   ]:[];
-  if(standAddr||screenAddr)addrHtml=addressHeading+standAddr+screenAddr;
-
   const parts={
-    open:`<div style="font-family:Arial,sans-serif;color:#111;max-width:760px;margin:0 auto;padding:6px">`,
-    header:`    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid ${RED};padding-bottom:14px">
-      <div style="display:flex;align-items:center;gap:12px">
-        <div style="width:52px;height:52px;border:3px solid ${RED};border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px">M<span style="color:${RED}">·</span>CITY</div>
-        <div><div style="font-size:24px;font-weight:900">Коммерческое предложение</div>
-        <div style="color:#666;font-size:13px">Реклама в лифтах · Красноярск · ${today}</div></div>
-      </div>
-    </div>
-`,
-    client:S.client?`<div style="margin-top:14px;font-size:15px">Для: <b>${S.client}</b></div>`:'',
-    placement:standsHtml+screensHtml,total:totalHtml,visual:visualHtml,pics:picsHtml,
-    addressBlocks,addressHeading,end:`    <div style="margin-top:18px;color:#999;font-size:11px;border-top:1px solid #eee;padding-top:10px">
+    pics:picsHtml,addressBlocks,addressHeading,
+    end:`<div style="margin-top:18px;color:#999;font-size:11px;border-top:1px solid #eee;padding-top:10px">
       Предложение носит информационный характер и не является публичной офертой. Цены действительны на ${today}.</div>`
   };
   if(partsOnly)return parts;
-  $("#printArea").innerHTML=parts.open+parts.header+parts.client+parts.placement+parts.total+parts.visual+parts.pics+addrHtml+parts.end+'</div>';
+  $("#printArea").innerHTML=buildSingleOfferLayout(r,parts,today);
 }
 
 /* ---------- WORD ---------- */
@@ -1039,7 +909,8 @@ async function exportWord(){
     if(im.src && !im.src.startsWith("data:")) im.src=await urlToDataURL(im.src);
     const sty=im.getAttribute("style")||"";
     const paired=/height:190px/.test(sty);         // фото в паре с матрицей
-    if(im.hasAttribute('data-offer-photo'))sizeImg(im,d.nw,d.nh,300,230);
+    if(im.hasAttribute('data-offer-large-photo'))sizeImg(im,d.nw,d.nh,400,520);
+    else if(im.hasAttribute('data-offer-photo'))sizeImg(im,d.nw,d.nh,300,230);
     else if(paired) sizeImg(im,d.nw,d.nh,300,210);        // в один ряд с матрицей
     else        sizeImg(im,d.nw,d.nh,440,300);       // одиночное фото — помещаем на страницу
   }

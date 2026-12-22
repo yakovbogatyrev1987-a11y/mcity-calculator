@@ -149,6 +149,10 @@ function buildPrint(){
   if(OFFER.items.length===1){buildSinglePrint();return;}
   const c=offerComparison(),parts=OFFER.items.map(state=>withOfferState(state,()=>buildSinglePrint(true)));
   const addresses=new Map();parts.forEach(p=>p.addressBlocks.forEach(b=>addresses.set(b.key,b.html)));
+  if(c.results.length===2 && c.results.every(r=>r.st.length && r.sc.length)){
+    $('#printArea').innerHTML=buildPackageComparison(c,{...parts[0],addressBlocks:[...addresses].map(([key,html])=>({key,html}))});
+    return;
+  }
   const addressHtml=addresses.size?'<div data-offer-addresses style="page-break-before:always;break-before:page">'+parts[0].addressHeading+[...addresses.values()].join('')+'</div>':'';
   $('#printArea').innerHTML=offerBalancedLayout(c)+
     '<div data-offer-visuals-page style="page-break-before:always;break-before:page">'+offerVisuals(c)+parts[0].pics+'</div>'+addressHtml+'</div>';
