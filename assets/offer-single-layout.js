@@ -97,8 +97,12 @@ function offerDiscountSummary(result) {
   const rows=[...result.st,...(!result.scM?result.sc:[])].filter(row=>!row.gift);
   const values=rows.filter(row=>!row.combo&&row.disc>0).map(row=>row.disc);
   if(result.scM)values.push(...result.scM.filter(m=>m.discSum>0).map(m=>m.disc));
+  const extras=singleOfferOptionPrices(result),addOns=[];
+  if(result.posSum&&!result.twoM)addOns.push({full:result.posSum,price:extras.position,disc:result.standsDisc});
+  if(result.videoCost&&!result.twoScr)addOns.push({full:result.videoCost,price:extras.video,disc:result.screensDisc});
+  values.push(...addOns.filter(x=>x.price<x.full&&x.disc>0).map(x=>x.disc));
   const rates=[...new Set(values)].sort((a,b)=>a-b);
-  const partial=rows.some(row=>!row.disc||row.combo)||result.giftStands||result.giftScreens;
+  const partial=rows.some(row=>!row.disc||row.combo)||addOns.some(x=>x.price===x.full)||result.giftStands||result.giftScreens;
   return {rates,text:rates.map(n=>'−'+n+'%').join(' / '),label:rates.length>1?(result.stM||result.scM?'Скидки по месяцам':'Скидки по позициям'):partial?'На выбранные позиции':''};
 }
 
