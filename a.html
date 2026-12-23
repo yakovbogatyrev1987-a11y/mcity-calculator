@@ -31,6 +31,7 @@
 <div class="wrap" id="wrap"><div class="err">Загрузка…</div></div>
 <script src="data.js"></script>
 <script src="addresses.js"></script>
+<script src="assets/screen-placements.js?v=20261223-hall"></script>
 <script>
 (function(){
   var V=(typeof DATA!=="undefined"&&DATA.config&&DATA.config.viewsPerResidentMonth)||60;
@@ -67,13 +68,16 @@
     } else {
       head='<tr><th class="c">№</th><th>Адрес</th><th class="r">Мониторов</th><th class="r">Помещений</th><th class="r">Жителей</th><th class="r">Контактов/мес</th></tr>';
       rows.forEach(function(x,i){ tu+=x[1];tk+=x[2];tr+=x[3];
-        body+='<tr><td class="c">'+(i+1)+'</td><td>'+esc(x[0])+'</td><td class="r">'+x[1]+'</td><td class="r">'+fmt(x[2])+
+        body+='<tr><td class="c">'+(i+1)+'</td><td>'+esc(screenAddressLabel(x[0]))+'</td><td class="r">'+x[1]+'</td><td class="r">'+fmt(x[2])+
           '</td><td class="r">'+fmt(x[3])+'</td><td class="r">'+fmt(x[3]*V)+'</td></tr>';
       });
       body+='<tr class="tot"><td></td><td>Итого:</td><td class="r">'+tu+'</td><td class="r">'+fmt(tk)+'</td><td class="r">'+fmt(tr)+'</td><td class="r">'+fmt(tr*V)+'</td></tr>';
       wrap.innerHTML=header(name,"Адреса экранов · охват по каждому дому")+
         '<div class="body"><p class="note">Каждый житель пользуется лифтом минимум 2 раза в день — это ×60 зрительных контактов с рекламой в месяц.</p>'+
-        '<div class="scroll"><table>'+head+body+'</table></div></div>'+foot();
+        '<div class="scroll"><table>'+head+body+'</table></div>'+ '<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:20px">'+screenPlacementPhotos([{name:name}]).map(function(photo){
+          return '<figure style="flex:1 1 240px;margin:0"><img src="'+photo.src+'" alt="'+photo.label+'" style="width:100%;height:230px;object-fit:contain">'+
+            '<figcaption style="text-align:center;font-size:13px;margin-top:8px">'+photo.label+' · '+(photo.illustration?'визуализация':'пример размещения')+'</figcaption></figure>';
+        }).join('')+'</div></div>'+foot();
     }
     document.title=name+" — адреса — M-CITY";
   }

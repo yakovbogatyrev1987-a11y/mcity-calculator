@@ -60,32 +60,12 @@ function offerPackageTables(groups) {
 }
 
 function offerPackageVisuals(options, parts) {
-  const {ink, line, muted} = offerPrintStyle;
-  const catalog = [
-    {label:"Стенд в лифте", src:"assets/board_stend.jpg", kind:"std"},
-    {label:"Стенд у входа в лифт", src:"assets/board_south.jpg", kind:"south"},
-    {label:"Экран в лифте", src:"assets/screen.jpg", kind:"screen"}
-  ];
-  const photos = catalog.filter(({kind}) => kind === "screen" ||
-    options.some(({r}) => r.st.some(row => (isSouth(row.i) ? "south" : "std") === kind)));
-  const cards = photos.map(({label, src}) =>
-    '<td width="' + Math.floor(100 / photos.length) + '%" style="text-align:center;vertical-align:top;padding:6px">' +
-    '<div style="border:1px solid ' + line + ';border-radius:8px;overflow:hidden;background:#f4f6f7">' +
-    '<img data-offer-photo alt="' + label + '" src="' + src +
-    '" style="width:100%;height:auto;max-height:450px;object-fit:contain;display:block;margin:auto">' +
-    '<div style="background:' + ink + ';color:white;text-align:left;font-size:12px;font-weight:700;padding:8px 10px">' +
-    label + '</div></div></td>').join("");
-  const format = new Set(options.flatMap(({r}) => r.st.map(row => row.fmt)));
-  const intensity = new Set(options.map(o => CFG.intensity[o.state.intensity].label));
-  const labels = [
-    format.size === 1 ? "Объявление на стенде: " + singleOfferFormat([...format][0]) : "",
-    intensity.size === 1 ? "Ролик до 10 секунд · " + [...intensity][0] + " в сутки" : ""
-  ].filter(Boolean);
-  return '<div data-offer-visuals-page style="page-break-before:always;break-before:page">' +
-    '<div style="font-size:26px;font-weight:800;margin:0 6px 12px">Как будет выглядеть реклама</div>' +
-    '<table width="100%" style="width:100%;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid"><tr>' +
-    cards + '</tr></table>' + (labels.length ? '<div style="margin:10px 6px;font-size:11px;color:' + muted + '">' +
-      labels.join(" · ") + '</div>' : "") + parts.pics + '</div>';
+  const items = [];
+  for (const [kind,title,source] of [["std","Стенд в лифте","assets/board_stend.jpg"],["south","Стенд у входа в лифт","assets/board_south.jpg"]]) {
+    if(options.some(({r})=>r.st.some(row=>(isSouth(row.i)?"south":"std")===kind)))items.push({title,source,matrix:""});
+  }
+  items.push(...screenPlacementPhotos(options.flatMap(o=>o.r.sc)).map(photo=>({title:photo.label,source:photo.src,matrix:"",illustration:photo.illustration})));
+  return offerVisualPhotoPages(items,parts);
 }
 
 function buildPackageComparison(comparison, parts) {
@@ -117,7 +97,7 @@ function buildPackageComparison(comparison, parts) {
     "ролик до 10 секунд"].filter(Boolean).join(" · ");
   const differentIntensity = eachIntensity.length > 1 ? '<div style="font-size:10px;color:' + muted + ';margin-top:6px">' +
     values.map((o,i) => "Вариант " + (i+1) + ": " + CFG.intensity[o.state.intensity].label + " в сутки").join(" · ") + '</div>' : "";
-  const intro = offerPrintIntro("Стенды и экраны в лифтах · два варианта размещения", sub, new Date().toLocaleDateString("ru-RU")) + differentIntensity +
+  const intro = offerPrintIntro("Стенды и экраны · два варианта размещения", sub, new Date().toLocaleDateString("ru-RU")) + differentIntensity +
     '<table width="100%" style="width:100%;border-collapse:separate;border-spacing:0;border-radius:8px;background:' + ink +
     ';margin-top:12px"><tr>' + scope + '</tr></table>';
   const cost = '<div style="font-size:15px;font-weight:800;margin:13px 0 5px">Стоимость каждого варианта</div>' +

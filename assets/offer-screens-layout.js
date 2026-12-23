@@ -25,24 +25,9 @@ function offerScreensTable(rows, video, month = null) {
     body + extra + "</tbody></table>";
 }
 
-function offerScreenVisualPage(parts, intensity, duration) {
-  const {ink, muted, pale, line, red} = offerPrintStyle;
-  const card = (title, body) => '<div style="background:' + pale + ';border:1px solid ' + line +
-    ';border-radius:8px;padding:13px;margin:0 0 12px"><div style="font-size:16px;font-weight:800;margin-bottom:8px">' +
-    title + '</div><div style="font-size:12px;line-height:1.55">' + body + "</div></div>";
-  return '<div data-offer-visuals-page style="page-break-before:always;break-before:page">' +
-    '<div style="border-bottom:1px solid ' + line + ';padding:0 0 11px;margin:0 0 17px;font-size:23px;font-weight:800">M<span style="color:' + red + '">·</span>CITY</div>' +
-    '<div style="font-size:28px;font-weight:800;line-height:1.12">Как выглядит экран в лифте</div>' +
-    '<div style="color:' + muted + ';font-size:13px;margin:5px 0 17px">Фото экрана и параметры показа</div>' +
-    '<table width="100%" style="width:100%;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid"><tr>' +
-    '<td width="59%" style="vertical-align:top;padding:0 13px 0 0"><div style="border:1px solid ' + line +
-    ';border-radius:8px;overflow:hidden;text-align:center;background:' + pale + '">' +
-    '<img data-offer-photo data-offer-large-photo src="assets/screen.jpg" alt="Экран в лифте" style="width:100%;height:auto;max-height:590px;object-fit:contain;display:block;margin:0 auto">' +
-    '<div style="padding:9px 10px;background:' + ink + ';color:white;font-size:11px;font-weight:700;text-align:left">Экран в лифте</div></div></td>' +
-    '<td width="41%" style="vertical-align:top;padding:0">' +
-    card("Формат показа", "Экран 21,5″ Full HD<br>Видеоролик до 10 секунд") +
-    card("Частота размещения", "<strong>" + intensity + " в сутки</strong><br>Срок размещения: " + duration) +
-    '</td></tr></table>' + parts.pics + '</div>';
+function offerScreenVisualPage(parts, intensity, duration, rows) {
+  const items=screenPlacementPhotos(rows).map(photo=>({title:photo.label,source:photo.src,matrix:"",illustration:photo.illustration}));
+  return offerVisualPhotoPages(items,parts,'Экран 21,5″ Full HD · ролик до 10 секунд · '+intensity+' в сутки · '+duration);
 }
 
 function buildScreenOffer(result, parts, date) {
@@ -80,11 +65,11 @@ function buildScreenOffer(result, parts, date) {
     " · размещение в подарок " + singleOfferMoney(giftValue) : "";
   const badgeLabel = result.scM ? "Акция на 2 месяца" :
     result.sc.some(row => !row.gift && !row.disc) ? "На выбранные позиции" : "Скидка на экраны";
-  const intro = offerPrintIntro("Реклама на экранах в лифтах", duration + " размещения", date) +
+  const intro = offerPrintIntro("Реклама на экранах " + screenPlacementLabel(result.sc), duration + " размещения", date) +
     offerPrintMetrics(stats);
   const price = offerPrintPrice(result, discounts, badgeLabel, split);
   const separate = !offerFitsOnCover(intro + locations + price);
   return '<div data-new-single-offer style="max-width:760px;margin:0 auto;font-family:Arial,sans-serif;color:' + ink + '">' +
-    intro + (separate ? longOfferSummary(result) : locations) + price + offerScreenVisualPage(parts, intensity, duration) +
+    intro + (separate ? longOfferSummary(result) : locations) + price + offerScreenVisualPage(parts, intensity, duration, result.sc) +
     (separate ? offerTermsPage(locations) : "") + singleOfferAddressPages(parts) + parts.end + "</div>";
 }

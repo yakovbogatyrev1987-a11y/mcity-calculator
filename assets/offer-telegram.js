@@ -79,7 +79,7 @@ function offerTelegramMessage(c){
       if(o.media.screens)add('• Экранов — ',b(fmt(o.media.screens)));
       add('• Охват — ',b(audience(o)));
     }
-    if(r.sc.length)add('Показы на экранах — ',CFG.intensity[o.state.intensity].label,' в сутки, ролик до 10 секунд.');
+    if(r.sc.length)add('Экраны ',screenPlacementLabel(r.sc),' — ',CFG.intensity[o.state.intensity].label,' в сутки, ролик до 10 секунд.');
     if(r.comboActive)add('КОМБО: экраны-участники по 490 ₽/экран.');
     const rowPrice=(row,kind,beforeMonth=false)=>{
       const price=beforeMonth?row.line:row.lineDisc;

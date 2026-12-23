@@ -143,31 +143,43 @@ function singleOfferTerms(result) {
   return detail;
 }
 
-function singleOfferVisualPage(result, parts) {
-  const {line, muted} = offerPrintStyle;
-  const items = [];
-  for (const [kind, title, source] of [
-    ["std", "Стенд в лифте", "assets/board_stend.jpg"],
-    ["south", "Стенд у входа в лифт", "assets/board_south.jpg"]
-  ]) {
-    if (!result.st.some(row => (isSouth(row.i) ? "south" : "std") === kind)) continue;
-    const slots = offerVisualSlots({r: result, state: S}, kind);
-    items.push({title, source, matrix: slots.size ? matrixSVG(kind, slots, false)
-      .replace("<svg ", '<svg data-offer-matrix style="height:125px;max-width:100%" ') : ""});
+/* Не более двух фото в ряд. Размеры заданы и для PDF, и для HTML Word. */
+function offerVisualPhotoPages(items, parts = {pics:""}, note = "", newPage = true) {
+  if (!items.length) return parts.pics || "";
+  const {ink,line,muted} = offerPrintStyle;
+  const one = items.length === 1, imageHeight = one ? 400 : 195;
+  const heading = '<div style="font-size:25px;font-weight:800;margin:0 8px 8px">Как выглядит размещение</div>' +
+    (note ? '<div style="font-size:11px;color:' + muted + ';margin:0 8px 12px">' + offerEsc(note) + '</div>' : "");
+  const row = group => '<table data-offer-photo-row width="100%" style="width:100%;table-layout:fixed;border-collapse:separate;border-spacing:8px;page-break-inside:avoid;break-inside:avoid"><tr>' + group.map(item =>
+    '<td width="' + Math.floor(100/group.length) + '%" style="vertical-align:top;padding:12px;border:1px solid ' + line + ';border-radius:8px;text-align:center">' +
+    '<div style="font-size:14px;font-weight:700;color:' + ink + ';margin-bottom:10px">' + offerEsc(item.title) + '</div>' +
+    '<img data-offer-photo data-offer-fit-width="' + (group.length === 1 ? 520 : 270) + '" data-offer-fit-height="' + imageHeight + '" alt="' + offerEsc(item.title) + '" src="' + item.source +
+    '" style="display:block;width:100%;height:' + imageHeight + 'px;object-fit:contain;margin:0 auto">' +
+    (item.illustration ? '<div style="font-size:9px;color:' + muted + ';margin-top:7px">Визуализация размещения</div>' : "") +
+    (item.matrix ? '<div style="font-size:10px;color:' + muted + ';margin-top:10px">Пример места на стенде</div>' + item.matrix : "") + '</td>'
+  ).join("") + '</tr></table>';
+  const groups = [];
+  for(let i=0;i<items.length;i+=2) groups.push(row(items.slice(i,i+2)));
+  const pages = []; let current = [];
+  for(const group of groups){
+    if(current.length && !offerFitsOnCover(heading+current.join("")+group)){pages.push(current);current=[];}
+    current.push(group);
   }
-  if (result.sc.length) items.push({title: "Экран в лифте", source: "assets/screen.jpg", matrix: ""});
-  if (!items.length) return "";
+  if(current.length)pages.push(current);
+  return pages.map((groups,i)=>'<div data-offer-photo-sheet' + (newPage?' data-offer-visuals-page':'') +
+    ' style="' + (newPage || i?'page-break-before:always;break-before:page;':'') + 'color:' + ink + '">' + heading + groups.join("") + '</div>').join("") + (parts.pics || "");
+}
 
-  const visual = items.map(({title, source, matrix}) =>
-    '<td width="' + Math.floor(100 / items.length) + '%" style="vertical-align:top;text-align:center;padding:11px;border:1px solid ' + line + '">' +
-    '<div style="font-size:15px;font-weight:700;margin-bottom:12px">' + title + '</div>' +
-    '<img data-offer-photo alt="' + title + '" src="' + source + '" style="height:245px;max-width:100%;object-fit:contain;border-radius:6px">' +
-    (matrix ? '<div style="margin:10px 0 4px;color:' + muted + ';font-size:11px">Пример места на стенде</div>' + matrix : "") + "</td>"
-  ).join("");
-  return '<div data-offer-visuals-page style="page-break-before:always;break-before:page">' +
-    '<div style="font-size:25px;font-weight:800;margin-bottom:15px">Как будет выглядеть реклама</div>' +
-    '<table width="100%" style="width:100%;border-collapse:separate;border-spacing:8px;break-inside:avoid;page-break-inside:avoid"><tr>' + visual + '</tr></table>' +
-    parts.pics + "</div>";
+function singleOfferVisualPage(result, parts) {
+  const items = [];
+  for (const [kind,title,source] of [["std","Стенд в лифте","assets/board_stend.jpg"],["south","Стенд у входа в лифт","assets/board_south.jpg"]]) {
+    if(!result.st.some(row=>(isSouth(row.i)?"south":"std")===kind))continue;
+    const slots=offerVisualSlots({r:result,state:S},kind);
+    items.push({title,source,matrix:slots.size?matrixSVG(kind,slots,false).replace("<svg ",'<svg data-offer-matrix style="height:95px;max-width:100%" '):""});
+  }
+  items.push(...screenPlacementPhotos(result.sc).map(photo=>({title:photo.label,source:photo.src,matrix:"",illustration:photo.illustration})));
+  const note=result.sc.length?CFG.intensity[S.intensity].label+' в сутки · ролик до 10 секунд':"";
+  return offerVisualPhotoPages(items,parts,note);
 }
 
 function buildSingleOfferLayout(result, parts, date) {
@@ -175,7 +187,7 @@ function buildSingleOfferLayout(result, parts, date) {
   if (result.sc.length && !result.st.length) return buildScreenOffer(result, parts, date);
   const {ink} = offerPrintStyle;
   const state = {intensity:S.intensity};
-  const intro = offerPrintIntro("Реклама на стендах и экранах в лифтах",
+  const intro = offerPrintIntro("Реклама на стендах и экранах",
     "Стенды · " + singleOfferMonths(result.twoM ? 2 : S.standsPeriods) +
     "   /   Экраны · " + singleOfferMonths(result.twoScr ? 2 : S.screensMonths), date) +
     offerPrintMetrics([[fmt(result.standsUnits), "стендов"], [fmt(result.scUnits), "экранов"],

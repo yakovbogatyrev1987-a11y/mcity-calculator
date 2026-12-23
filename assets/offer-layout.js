@@ -16,8 +16,9 @@ function offerLayout(c,layout={}){
   const today=new Date().toLocaleDateString('ru-RU');
   const date=new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
   const hasStands=c.results.some(r=>r.st.length),hasScreens=c.results.some(r=>r.sc.length);
-  const heading=hasStands&&hasScreens?'Реклама на стендах<br>и экранах в лифтах':
-    'Размещение рекламы<br>на '+(hasStands?'стендах':'экранах')+' в лифтах';
+  const screenLocation=screenPlacementLabel(c.results.flatMap(r=>r.sc));
+  const heading=hasStands&&hasScreens?'Реклама на стендах<br>и экранах '+screenLocation:
+    'Размещение рекламы<br>на '+(hasStands?'стендах в лифтах':'экранах '+screenLocation);
   const title=(text,sub='')=>`<table width="100%" style="${table};margin:${tight?12:dense?14:compact?18:25}px 0 ${dense?9:12}px;page-break-after:avoid;break-after:avoid"><tr>`+
     `<td style="padding:0;font-size:18px;font-weight:700;color:${ink}">${text}</td>`+
     `<td style="padding:0;text-align:right;font-size:11px;color:${muted}">${sub}</td></tr></table>`;

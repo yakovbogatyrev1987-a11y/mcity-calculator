@@ -141,7 +141,8 @@ function offerVisuals(c){
     // Одна неделимая строка сохраняет схемы и фото вместе и в PDF, и в Word.
     html+='<table data-offer-visual-group width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid"><tr style="page-break-inside:avoid;break-inside:avoid"><td style="padding:0;border:0">'+group+'</td></tr></table>';
   });
-  if(c.results.some(r=>r.sc.length))html+='<div style="text-align:center;page-break-inside:avoid;margin:12px 0"><div style="font-weight:700;font-size:13px">Экран в лифте</div><img data-offer-photo src="assets/screen.jpg" style="max-height:230px;max-width:70%;object-fit:contain"></div>';
+  const screenItems=screenPlacementPhotos(c.results.flatMap(r=>r.sc)).map(photo=>({title:photo.label,source:photo.src,matrix:'',illustration:photo.illustration}));
+  if(screenItems.length)html+=offerVisualPhotoPages(screenItems,{pics:''},'',false);
   return html;
 }
 
