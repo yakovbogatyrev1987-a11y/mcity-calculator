@@ -269,7 +269,7 @@ function offerVisualPhotoPages(items, parts = {pics:""}, note = "", newPage = tr
     flush();return html+(parts.pics||'');
   }
   const {ink,line,muted} = offerPrintStyle;
-  const dimensions={"assets/board_stend.jpg":[666,1000],"assets/screen.jpg":[666,1000],"assets/board_south.jpg":[1000,698],"assets/board-south-portrait-v3.jpg":[1024,1536],"assets/screen-hall.jpg":[1672,941],"assets/screen-business.jpg":[1672,941],"assets/screen-hall-portrait.jpg":[1024,1536],"assets/screen-business-portrait.jpg":[1024,1536]};
+  const dimensions={"assets/board_stend.jpg":[666,1000],"assets/screen.jpg":[666,1000],"assets/board_south.jpg":[1000,698],"assets/board-south-portrait-v3.jpg":[1024,1536],"assets/screen-hall.jpg":[1672,941],"assets/screen-business.jpg":[1672,941],"assets/screen-hall-portrait.jpg":[1024,1536],"assets/screen-business-portrait-v2.jpg":[1024,1536]};
   const one=items.length===1;
   const ordered=[...items].sort((a,b)=>{
     const portrait=item=>{const [w,h]=dimensions[item.source]||[1,1];return h>w;};

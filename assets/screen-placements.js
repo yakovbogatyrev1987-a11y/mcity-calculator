@@ -2,7 +2,7 @@
 const SCREEN_PLACEMENT_PHOTOS = [
   {kind:"lift", label:"Экран в лифте", src:"assets/screen.jpg", illustration:false},
   {kind:"hall", label:"Экран в холле жилого дома", src:"assets/screen-hall-portrait.jpg", illustration:true},
-  {kind:"business", label:"Экран в бизнес-центре", src:"assets/screen-business-portrait.jpg", illustration:true}
+  {kind:"business", label:"Экран в бизнес-центре", src:"assets/screen-business-portrait-v2.jpg", illustration:true}
 ];
 
 const screenIsHall = address => /\*\s*$/.test(String(address));
