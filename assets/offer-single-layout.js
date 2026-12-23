@@ -32,7 +32,7 @@ function offerPrintMetrics(stats) {
 
 const singleOfferMoney = value => fmt(value) + " ₽";
 const singleOfferMonths = n => n + " " + plural(n, "месяц", "месяца", "месяцев");
-const singleOfferFormat = value => "А" + value.slice(1) + " (" + value + ")";
+const singleOfferFormat = value => String(value);
 
 function singleOfferDiscountBadge(row, beforeMonthDiscount = false) {
   return !beforeMonthDiscount && !row.gift && !row.combo && row.disc > 0
@@ -71,28 +71,44 @@ function singleOfferRow(row, kind, beforeMonthDiscount, showFormat) {
   ];
 }
 
+function offerPriceTable(rows, type, addOn, beforeMonthDiscount = false) {
+  const {muted,pale,line,ink,red,gift}=offerPrintStyle;
+  const stand=type==='stand';
+  const headings=[stand?'Район':'Объект',...(stand?['Формат']:[]),stand?'Стендов':'Экранов','Жителей','Цена без<br>скидки',beforeMonthDiscount?'До скидки<br>месяца':'Цена со<br>скидкой','Скидка'];
+  const cells=(values,tag,css)=>'<tr style="break-inside:avoid;page-break-inside:avoid">'+values.map((v,i)=>'<'+tag+' style="'+css+';text-align:'+(i?'right':'left')+(i?';white-space:nowrap':'')+'">'+v+'</'+tag+'>').join('')+'</tr>';
+  const head=cells(headings,'th','padding:8px 4px;background:'+pale+';border-bottom:1px solid '+line+';font-size:10px;font-weight:600;color:'+muted);
+  const css='padding:9px 4px;border-bottom:1px solid '+line+';font-size:11px;vertical-align:middle';
+  const render=(row,extra=false)=>{
+    const price=extra?row.price:beforeMonthDiscount?row.line:row.lineDisc;
+    const full=row.full??price;
+    const original='<span style="color:'+muted+(full>price?';text-decoration:line-through':'')+'">'+singleOfferMoney(full)+'</span>';
+    const current='<strong style="font-size:14px;color:'+(row.gift?gift:full>price?red:ink)+'">'+(row.gift?'В подарок':singleOfferMoney(price))+'</strong>';
+    const discount=row.gift?'Подарок':row.combo?'КОМБО':!beforeMonthDiscount&&row.disc?'−'+row.disc+'%':'—';
+    return cells(['<strong>'+offerEsc(row.name)+'</strong>',...(stand?[extra?'—':offerEsc(row.fmt)]:[]),extra?'—':fmt(row.count),extra?'—':fmt(row.res),original,current,'<span style="color:'+(row.disc?red:muted)+'">'+discount+'</span>'],'td',css);
+  };
+  return '<table data-offer-price-table width="100%" style="width:100%;border-collapse:collapse"><thead>'+head+'</thead><tbody>'+rows.map(row=>render(row)).join('')+(addOn?render(addOn,true):'')+'</tbody></table>';
+}
+
 function singleOfferTable(rows, type, beforeMonthDiscount, addOn, forceFormat = false) {
-  const {muted, pale, line} = offerPrintStyle;
-  const allGifts = rows.length > 0 && rows.every(row => row.gift) && !addOn;
-  const hasTerms = !allGifts;
-  const showFormat = type === "stand";
-  const cols = [type === "stand" ? "Район" : "Объект", ...(showFormat ? ["Формат"] : []), type === "stand" ? "Стендов" : "Экранов"];
-  if (allGifts) cols.push("По прайсу");
-  else if (hasTerms) cols.push("Условия");
-  cols.push(allGifts ? "Для вас" : beforeMonthDiscount ? "До скидки месяца" : "Стоимость");
-  const cells = (values, tag, css) => "<tr>" + values.map((value, i) =>
-    "<" + tag + ' style="' + css + ";text-align:" + (i === 0 ? "left" : "right") + '">' + value + "</" + tag + ">"
-  ).join("") + "</tr>";
-  const head = cells(cols, "th", "padding:7px 9px;background:" + pale + ";font-size:11px;color:" + muted);
-  const rowStyle = "padding:7px 9px;border-bottom:1px solid " + line + ";font-size:12.5px;line-height:1.26;vertical-align:middle";
-  const content = rows.map(row => {
-    const [label, count, condition, amount] = singleOfferRow(row, type, beforeMonthDiscount, false);
-    const middle = allGifts ? [singleOfferMoney(row.full)] : hasTerms ? [condition] : [];
-    return cells([label, ...(showFormat ? [singleOfferFormat(row.fmt)] : []), count, ...middle, amount], "td", rowStyle);
-  }).join("");
-  const extra = addOn ? cells([addOn.name, ...(showFormat ? ["—"] : []), "—", ...(hasTerms ? ["—"] : []), singleOfferMoney(addOn.price)], "td", rowStyle) : "";
-  return '<table width="100%" cellspacing="0" style="width:100%;border-collapse:collapse"><thead>' + head +
-    "</thead><tbody>" + content + extra + "</tbody></table>";
+  return offerPriceTable(rows,type,addOn,beforeMonthDiscount);
+}
+
+function offerDiscountSummary(result) {
+  const rows=[...result.st,...(!result.scM?result.sc:[])].filter(row=>!row.gift);
+  const values=rows.filter(row=>!row.combo&&row.disc>0).map(row=>row.disc);
+  if(result.scM)values.push(...result.scM.filter(m=>m.discSum>0).map(m=>m.disc));
+  const rates=[...new Set(values)].sort((a,b)=>a-b);
+  const partial=rows.some(row=>!row.disc||row.combo)||result.giftStands||result.giftScreens;
+  return {rates,text:rates.map(n=>'−'+n+'%').join(' / '),label:rates.length>1?(result.stM||result.scM?'Скидки по месяцам':'Скидки по позициям'):partial?'На выбранные позиции':''};
+}
+
+function offerPriceScope(result,state=S) {
+  const parts=[];
+  if(result.st.length)parts.push(wStend(result.standsUnits),new Set(result.st.map(row=>row.name)).size+' '+plural(new Set(result.st.map(row=>row.name)).size,'район','района','районов'));
+  if(result.sc.length)parts.push(wScreen(result.scUnits),new Set(result.sc.map(row=>row.name)).size+' '+plural(new Set(result.sc.map(row=>row.name)).size,'объект','объекта','объектов'));
+  const stMonths=result.twoM?2:state.standsPeriods,scMonths=result.twoScr?2:state.screensMonths;
+  parts.push(result.st.length&&result.sc.length&&stMonths!==scMonths?'стенды — '+singleOfferMonths(stMonths)+', экраны — '+singleOfferMonths(scMonths):singleOfferMonths(result.st.length?stMonths:scMonths));
+  return parts.join(' · ');
 }
 
 function singleOfferTerms(result) {
@@ -104,8 +120,8 @@ function singleOfferTerms(result) {
     (text ? '<div style="font-size:11px;font-weight:400;color:' + muted + ';margin:3px 0 7px">' + text + '</div>' : "") + '</div>';
   const subtotal = (value, label) => '<div data-offer-group-total style="text-align:right;font-size:12px;margin:6px 0 11px">' +
     label + ' <strong>' + singleOfferMoney(value) + '</strong></div>';
-  const position = result.posSum ? {name: "Выбор места на стенде", price: prices.position} : null;
-  const video = result.videoCost ? {name: "Работа с видеороликом", price: prices.video} : null;
+  const position = result.posSum ? {name: "Выбор места на стенде", full: result.posSum, price: prices.position, disc: result.standsDisc} : null;
+  const video = result.videoCost ? {name: "Работа с видеороликом", full: result.videoCost, price: prices.video, disc: result.screensDisc} : null;
   const intensity = CFG.intensity[S.intensity].label + " в сутки · ролик до 10 секунд";
   let detail = "";
   if (result.st.length) {

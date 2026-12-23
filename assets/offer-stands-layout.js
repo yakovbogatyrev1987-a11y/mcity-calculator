@@ -5,16 +5,7 @@ function offerStandsDiscounts(rows) {
 }
 
 function offerStandsTable(rows, showFormat, position) {
-  const {muted,red,gift,line,ink}=offerPrintStyle;
-  const titles=["Район","Формат","Стендов","Условия","Стоимость"];
-  const cells=(values,tag,style)=>'<tr style="break-inside:avoid;page-break-inside:avoid">'+values.map((value,i)=>'<'+tag+' style="'+style+';text-align:'+(i?'right':'left')+(i?';white-space:nowrap':'')+'">'+value+'</'+tag+'>').join("")+'</tr>';
-  const head=cells(titles,"th","padding:9px 5px;border-bottom:1px solid "+line+";font-size:10px;font-weight:400;color:"+muted);
-  const money=(full,price,isGift)=> (full>price&&!isGift?'<s style="color:'+muted+';margin-right:6px">'+singleOfferMoney(full)+'</s>':"")+
-    '<strong style="font-size:15px;color:'+(isGift?gift:full>price?red:ink)+'">'+(isGift?'В подарок':singleOfferMoney(price))+'</strong>';
-  const css="padding:10px 5px;border-bottom:1px solid "+line+";font-size:12px;vertical-align:middle";
-  const body=rows.map(row=>cells(['<strong>'+offerEsc(row.name)+'</strong>',singleOfferFormat(row.fmt),fmt(row.count),row.gift?'Подарок':row.disc?'−'+row.disc+'%':'—',money(row.full,row.lineDisc,row.gift)],"td",css)).join("");
-  const extra=position?cells(['Выбор места на стенде','—','—','—',money(position.full,position.price,false)],"td",css):"";
-  return '<table width="100%" style="width:100%;border-collapse:collapse"><thead>'+head+'</thead><tbody>'+body+extra+'</tbody></table>';
+  return offerPriceTable(rows,'stand',position);
 }
 
 function offerStandsPrice(result) {
@@ -30,20 +21,22 @@ function offerStandsPrice(result) {
 
 function offerPrintPrice(result, discounts = "", badgeLabel = "", split = "") {
   const {ink, muted, pale, red, line} = offerPrintStyle;
-  const badge = discounts
-    ? '<div style="background:#fbe8eb;color:' + red + ';border-radius:8px;padding:12px;text-align:center;white-space:nowrap"><strong style="font-size:19px">' +
-      discounts + '</strong><div style="font-size:10px;font-weight:700;margin-top:3px">' + badgeLabel + '</div></div>' : "";
+  const summary=offerDiscountSummary(result);
+  const text=summary.rates.map(n=>'<span style="white-space:nowrap">−'+n+'%</span>').join(' / ');
+  const badge=text&&result.benefit>0?'<div data-offer-discount-badge style="background:#fbe8eb;color:'+red+';border-radius:8px;padding:14px;text-align:center">'+
+    '<strong style="font-size:'+(summary.rates.length>1?23:32)+'px">'+text+'</strong>'+
+    (summary.label?'<div style="font-size:9px;font-weight:700;margin-top:3px">'+summary.label+'</div>':'')+'</div>':"";
   return '<div data-single-price style="border:1px solid ' + line + ';background:' + pale +
     ';border-radius:11px;padding:14px 17px;margin-top:20px;page-break-inside:avoid;break-inside:avoid">' +
     '<table width="100%" style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:middle">' +
-    '<div style="font-size:10px;color:' + muted + ';font-weight:800">ВАША ОБЩАЯ СТОИМОСТЬ РАЗМЕЩЕНИЯ</div>' +
+    '<div style="font-size:10px;color:' + muted + ';font-weight:800">ВАША СТОИМОСТЬ РАЗМЕЩЕНИЯ</div>' +
     '<div style="font-size:39px;font-weight:800;color:' + ink + ';margin:4px 0">' + singleOfferMoney(result.total) + '</div>' +
-    (result.benefit > 0 ? '<div style="font-size:11px;color:' + muted + '">По прайсу <s>' + singleOfferMoney(result.fullNoPromo) + '</s></div>' : "") +
+    (result.benefit > 0 ? '<div style="font-size:11px;color:' + muted + '">Вместо <s>' + singleOfferMoney(result.fullNoPromo) + '</s></div>' : "") +
     '</td>' + (badge ? '<td width="28%" style="padding-left:12px;vertical-align:middle">' + badge + '</td>' : "") +
     '</tr></table>' +
     (result.benefit > 0 ? '<div style="border-top:1px solid ' + line + ';padding-top:10px;margin-top:10px">' +
       '<strong style="font-size:20px;color:' + red + '">' + singleOfferMoney(result.benefit) + ' экономии</strong>' +
-      (split ? '<div style="margin-top:5px;font-size:10px;color:' + muted + '">' + split + '</div>' : "") + '</div>' : "") + '</div>';
+      (split ? '<div style="margin-top:5px;font-size:10px;color:' + muted + '">' + split + '</div>' : "") + '</div>' : "") + '<div style="margin-top:9px;font-size:11px;color:'+muted+'">'+offerEsc(offerPriceScope(result))+'</div></div>';
 }
 
 function offerStandVisualPage(result, parts) {
@@ -92,7 +85,7 @@ function buildStandOffer(result, parts, date) {
   const stats = [[fmt(result.standsUnits), "стендов"],
     [fmt(result.totalRes), "расчётный охват, жителей"],
     [fmt(result.contacts), "контактов за " + (result.twoM || S.standsPeriods > 1 ? "период" : "месяц")]];
-  const position = result.posSum ? {full:result.posSum, price:singleOfferOptionPrices(result).position} : null;
+  const position = result.posSum ? {name:"Выбор места на стенде",full:result.posSum, price:singleOfferOptionPrices(result).position,disc:result.standsDisc} : null;
   let districtsTable = "";
   if (result.stM) {
     for (const [i, month] of result.stM.entries()) {

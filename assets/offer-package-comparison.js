@@ -5,7 +5,7 @@ function offerPackagePlaces(options) {
     const rows = groups.get(group);
     const key = JSON.stringify([place.name, place.fmt ?? "", month]);
     if (!rows.has(key)) rows.set(key, {name:place.name, format:place.fmt, month, offers:[null,null]});
-    rows.get(key).offers[option] = {price, gift:place.gift, count:place.count, notes};
+    rows.get(key).offers[option] = {price, full:place.full, res:place.res, gift:place.gift, count:place.count, notes};
   }
   options.forEach(({r}, option) => {
     const stands = r.stM ?? [{st:r.st, label:""}];
@@ -23,8 +23,8 @@ function offerPackagePlaces(options) {
       }
     }
     const extras = singleOfferOptionPrices(r);
-    if (r.posSum) add("Стенды", option, {name:"Выбор места на стенде"}, extras.position, r.stM ? "Месяц 1" : "");
-    if (r.videoCost) add("Экраны", option, {name:"Работа с видеороликом"}, extras.video, r.scM ? "Месяц 1" : "",
+    if (r.posSum) add("Стенды", option, {name:"Выбор места на стенде",full:r.posSum}, extras.position, r.stM ? "Месяц 1" : "");
+    if (r.videoCost) add("Экраны", option, {name:"Работа с видеороликом",full:r.videoCost}, extras.video, r.scM ? "Месяц 1" : "",
       r.scM?.[0].discSum ? ["до скидки месяца " + r.scM[0].disc + "%"] : []);
     for (const month of r.scM ?? []) {
       if (month.discSum) add("Экраны", option, {name:"Скидка за месяц"}, -month.discSum, month.label, [month.disc + "%"]);
@@ -37,22 +37,26 @@ function offerPackageTables(groups) {
   const {muted, line, gift, red, ink} = offerPrintStyle;
   return [...groups].map(([title, rows]) => {
     const body = [...rows.values()].map(({name, format, month, offers}) => {
-      const metadata = [format ? singleOfferFormat(format) : "", month].filter(Boolean).join(" · ");
+      const metadata = month;
+      const sample=offers.find(Boolean);
       const cells = offers.map(entry => {
         if (!entry) return '<td style="padding:6px;border-bottom:1px solid ' + line + ';text-align:right;color:' + muted + '">—</td>';
-        const description = [entry.count ? fmt(entry.count) + " шт." : "", ...entry.notes].filter(Boolean).join(" · ");
+        const pct=entry.notes.find(n=>/^−[0-9.]+%$/.test(n));
+        const description=entry.notes.filter(n=>n!==pct).join(' · ');
         const price = entry.gift ? "В подарок" : singleOfferMoney(entry.price);
         return '<td style="padding:6px;border-bottom:1px solid ' + line + ';text-align:right;width:25%;vertical-align:middle">' +
-          '<strong style="font-size:13px;color:' + (entry.gift ? gift : entry.notes.length ? red : ink) + '">' + price + '</strong>' +
+          (!entry.gift&&entry.full>entry.price?'<div style="font-size:10px;color:'+muted+'"><s>'+singleOfferMoney(entry.full)+'</s></div>':'')+
+          '<strong style="font-size:13px;color:' + (entry.gift ? gift : entry.notes.length ? red : ink) + '">' + price + '</strong>' + (pct?' <span style="font-size:10px;color:'+red+'">'+pct+'</span>':'') +
           (description ? '<div style="font-size:9.5px;color:' + muted + '">' + description + '</div>' : "") + '</td>';
       }).join("");
       return '<tr style="break-inside:avoid;page-break-inside:avoid"><td style="padding:6px;border-bottom:1px solid ' + line + ';font-size:12px">' +
         '<strong>' + offerEsc(name) + '</strong>' + (metadata ? '<div style="font-size:9.5px;color:' + muted + '">' + metadata + '</div>' : "") +
-        '</td>' + cells + '</tr>';
+        '</td><td style="padding:6px;border-bottom:1px solid '+line+';text-align:right;font-size:11px">'+(format?offerEsc(format):'—')+'</td><td style="padding:6px;border-bottom:1px solid '+line+';text-align:right;font-size:11px">'+(sample?.count?fmt(sample.count):'—')+'</td><td style="padding:6px;border-bottom:1px solid '+line+';text-align:right;font-size:11px">'+(sample?.res?fmt(sample.res):'—')+'</td>' + cells + '</tr>';
     }).join("");
     return '<div data-offer-group-title style="font-size:16px;font-weight:800;margin:12px 0 4px;page-break-after:avoid;break-after:avoid">' +
       title + '</div><table width="100%" style="width:100%;border-collapse:collapse"><thead><tr style="color:' + muted +
       ';font-size:10px"><th style="text-align:left;padding:5px 6px;border-bottom:1px solid ' + line + '">Район или объект</th>' +
+      '<th style="text-align:right;padding:5px 6px;border-bottom:1px solid '+line+'">Формат</th><th style="text-align:right;padding:5px 6px;border-bottom:1px solid '+line+'">'+(title==='Стенды'?'Стендов':'Экранов')+'</th><th style="text-align:right;padding:5px 6px;border-bottom:1px solid '+line+'">Жителей</th>'+
       '<th style="text-align:right;padding:5px 6px;border-bottom:1px solid ' + line + '">Вариант 1</th>' +
       '<th style="text-align:right;padding:5px 6px;border-bottom:1px solid ' + line + '">Вариант 2</th></tr></thead><tbody>' +
       body + '</tbody></table>';
@@ -86,12 +90,14 @@ function buildPackageComparison(comparison, parts) {
       '</div><div style="font-size:17px;font-weight:800;margin-top:4px">' + wStend(r.standsUnits) + ' · ' +
       wScreen(r.scUnits) + '</div>' + giftLine + terms + '</td>';
   }).join("");
-  const optionCosts = values.map(({r},i) =>
+  const optionCosts = values.map(({r,state},i) =>
     '<td width="50%" style="background:' + pale + ';padding:11px 14px;vertical-align:top;' + (i ? "border-left:1px solid " + line : "") +
     '"><div style="font-size:11px;font-weight:800;color:' + muted + '">ВАРИАНТ ' + (i+1) + '</div>' +
     '<div data-compare-price style="font-size:29px;font-weight:800;margin:4px 0">' + singleOfferMoney(r.total) + '</div>' +
-    (r.benefit > 0 ? '<div style="font-size:12px;font-weight:700;color:' + red + '">' + singleOfferMoney(r.benefit) +
-      ' экономии</div>' : "") + '</td>').join("");
+    (r.benefit>0?'<div style="font-size:10px;color:'+muted+';margin:3px 0 7px">Вместо <s>'+singleOfferMoney(r.fullNoPromo)+'</s></div>':'')+
+    (r.benefit>0&&offerDiscountSummary(r).text?'<div data-offer-discount-badge style="display:inline-block;background:#fbe8eb;color:'+red+';padding:6px 9px;border-radius:6px;font-size:20px;font-weight:700;margin-bottom:7px">'+offerDiscountSummary(r).text+(offerDiscountSummary(r).label?'<div style="font-size:9px">'+offerDiscountSummary(r).label+'</div>':'')+'</div>':'')+
+    (r.benefit > 0 ? '<div style="font-size:18px;font-weight:700;color:' + red + '">' + singleOfferMoney(r.benefit) +
+      ' экономии</div>' : "") + '<div style="font-size:10px;color:'+muted+';margin-top:7px">'+offerEsc(offerPriceScope(r,state))+'</div></td>').join("");
   const eachIntensity = [...new Set(values.map(o => CFG.intensity[o.state.intensity].label))];
   const sub = [sameMonth ? "1 месяц размещения" : "", eachIntensity.length===1 ? eachIntensity[0] + " в сутки" : "",
     "ролик до 10 секунд"].filter(Boolean).join(" · ");

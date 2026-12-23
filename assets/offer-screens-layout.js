@@ -1,15 +1,6 @@
 /* Первый и второй листы для экранов по согласованному шаблону «Тайги». */
 function offerScreensTable(rows, video, month = null) {
-  const {ink,muted,red,gift,line}=offerPrintStyle;
-  const titles=["Объект","Экранов","Условия",month?.disc?"До скидки месяца":"Стоимость"];
-  const cells=(values,tag,css)=>'<tr style="break-inside:avoid;page-break-inside:avoid">'+values.map((value,i)=>'<'+tag+' style="'+css+';text-align:'+(i?'right;white-space:nowrap':'left')+'">'+value+'</'+tag+'>').join("")+'</tr>';
-  const head=cells(titles,"th","padding:9px 5px;border-bottom:1px solid "+line+";font-size:10px;font-weight:400;color:"+muted);
-  const css="padding:10px 5px;border-bottom:1px solid "+line+";font-size:12px;vertical-align:middle";
-  const price=(full,value,isGift)=> (!month&&!isGift&&full>value?'<s style="color:'+muted+';margin-right:6px">'+singleOfferMoney(full)+'</s>':"")+
-    '<strong style="font-size:15px;color:'+(isGift?gift:!month&&full>value?red:ink)+'">'+(isGift?'В подарок':singleOfferMoney(value))+'</strong>';
-  const body=rows.map(row=>cells(['<strong>'+offerEsc(row.name)+'</strong>',fmt(row.count),row.gift?'Подарок':row.combo?'КОМБО':!month&&row.disc?'−'+row.disc+'%':'—',price(row.full,month?row.line:row.lineDisc,row.gift)],"td",css)).join("");
-  const extra=video?cells(['Работа с видеороликом','—','—',price(video.full,video.price,false)],"td",css):"";
-  return '<table width="100%" style="width:100%;border-collapse:collapse"><thead>'+head+'</thead><tbody>'+body+extra+'</tbody></table>';
+  return offerPriceTable(rows,'screen',video,Boolean(month));
 }
 
 function offerScreenVisualPage(parts, intensity, duration, rows) {
@@ -23,7 +14,7 @@ function buildScreenOffer(result, parts, date) {
   const duration = singleOfferMonths(result.twoScr ? 2 : S.screensMonths);
   const stats = [[fmt(result.scUnits), "экранов"], [fmt(result.totalRes), "расчётный охват, жителей"],
     [fmt(result.contacts), "контактов за " + (result.twoScr || S.screensMonths > 1 ? "период" : "месяц")]];
-  const video = result.videoCost ? {full:result.videoCost,price:singleOfferOptionPrices(result).video} : null;
+  const video = result.videoCost ? {name:"Работа с видеороликом",full:result.videoCost,price:singleOfferOptionPrices(result).video,disc:result.screensDisc} : null;
   let locations = '<table width="100%" style="width:100%;margin:16px 0 3px;border-collapse:collapse;page-break-after:avoid;break-after:avoid"><tr>' +
     '<td style="font-size:16px;font-weight:800">Экраны: объекты размещения</td>' +
     '<td style="text-align:right;font-size:10px;color:' + muted + '">' + intensity + ' в сутки · ролик до 10 сек</td></tr></table>';
