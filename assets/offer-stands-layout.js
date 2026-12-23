@@ -6,16 +6,16 @@ function offerStandsDiscounts(rows) {
 
 function offerStandsTable(rows, showFormat, position) {
   const {muted, red, gift, line} = offerPrintStyle;
-  const titles = ["Район", ...(showFormat ? ["Формат"] : []), "Стендов", "Скидка", "По прайсу", "Ваша цена"];
+  const titles = ["Район", ...(showFormat ? ["Формат"] : []), "Стендов", "По прайсу", "Ваша цена"];
   const cell = (tag, value, style, span = 1) =>
     "<" + tag + ' style="' + style + '"' + (span > 1 ? ' colspan="' + span + '"' : "") + ">" + value + "</" + tag + ">";
   const header = titles.map((title, i) => cell("th", title,
     "padding:9px 5px;border-bottom:1px solid " + line + ";font-size:10px;font-weight:400;color:" + muted +
     ";text-align:" + (i === 0 ? "left" : "right") + (i > 0 ? ";white-space:nowrap" : ""))).join("");
-  const money = (old, value, isGift) => [
+  const money = (old, value, isGift, row = {}) => [
     old === value ? "—" : '<s style="color:' + muted + '">' + singleOfferMoney(old) + "</s>",
     '<strong style="font-size:15px;color:' + (isGift ? gift : old > value ? red : offerPrintStyle.ink) + '">' +
-      (isGift ? "В подарок" : singleOfferMoney(value)) + "</strong>"
+      (isGift ? "В подарок" : singleOfferMoney(value)) + "</strong>" + singleOfferDiscountBadge(row)
   ];
   const cols = items => items.map((value, i) => cell("td", value,
     "padding:10px 5px;border-bottom:1px solid " + line + ";font-size:12px;vertical-align:middle;text-align:" +
@@ -23,9 +23,9 @@ function offerStandsTable(rows, showFormat, position) {
   const items = rows.map(row => {
     const format = showFormat ? [singleOfferFormat(row.fmt)] : [];
     return '<tr style="break-inside:avoid;page-break-inside:avoid">' + cols(["<strong>" + offerEsc(row.name) + "</strong>", ...format, fmt(row.count),
-      row.disc && !row.gift ? row.disc + "%" : "—", ...money(row.full, row.lineDisc, row.gift)]) + "</tr>";
+      ...money(row.full, row.lineDisc, row.gift, row)]) + "</tr>";
   });
-  const positionRow = position ? '<tr style="break-inside:avoid;page-break-inside:avoid">' + cols(["Выбор места на стенде", ...(showFormat ? ["—"] : []), "—", "—",
+  const positionRow = position ? '<tr style="break-inside:avoid;page-break-inside:avoid">' + cols(["Выбор места на стенде", ...(showFormat ? ["—"] : []), "—",
     ...money(position.full, position.price, false)]) + "</tr>" : "";
   return '<table width="100%" style="width:100%;border-collapse:collapse"><thead><tr>' + header +
     "</tr></thead><tbody>" + items.join("") + positionRow + "</tbody></table>";

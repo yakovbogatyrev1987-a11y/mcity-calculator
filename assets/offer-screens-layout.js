@@ -1,27 +1,25 @@
 /* Первый и второй листы для экранов по согласованному шаблону «Тайги». */
 function offerScreensTable(rows, video, month = null) {
   const {ink, muted, red, gift, line} = offerPrintStyle;
-  const showDiscount = !month && rows.some(row => row.disc && !row.gift);
   const showFull = rows.some(row => row.gift || (!month && row.full > row.lineDisc)) ||
     Boolean(!month && video && video.full > video.price);
-  const headings = ["Объект", "Экранов", ...(showDiscount ? ["Скидка"] : []),
+  const headings = ["Объект", "Экранов",
     ...(showFull ? ["По прайсу"] : []), month && month.disc ? "До скидки месяца" : "Ваша цена"];
   const cells = (values, tag, css) => '<tr style="break-inside:avoid;page-break-inside:avoid">' + values.map((value, i) =>
     "<" + tag + ' style="' + css + ";text-align:" + (i ? "right;white-space:nowrap" : "left") + '">' + value + "</" + tag + ">"
   ).join("") + "</tr>";
   const head = cells(headings, "th", "padding:9px 5px;border-bottom:1px solid " + line + ";font-size:10px;font-weight:400;color:" + muted);
   const rowStyle = "padding:10px 5px;border-bottom:1px solid " + line + ";font-size:12px;vertical-align:middle";
-  const formatPrice = (full, price, isGift) => [
+  const formatPrice = (full, price, isGift, row = {}) => [
     ...(showFull ? [full > price ? '<s style="color:' + muted + '">' + singleOfferMoney(full) + "</s>" : "—"] : []),
     '<strong style="font-size:15px;color:' + (isGift ? gift : full > price ? red : ink) + '">' +
-      (isGift ? "В подарок" : singleOfferMoney(price)) + "</strong>"
+      (isGift ? "В подарок" : singleOfferMoney(price)) + "</strong>" + singleOfferDiscountBadge(row, Boolean(month))
   ];
   const body = rows.map(row => cells([
     "<strong>" + offerEsc(row.name) + "</strong>", fmt(row.count),
-    ...(showDiscount ? [row.disc && !row.gift ? row.disc + "%" : "—"] : []),
-    ...formatPrice(row.full, month ? row.line : row.lineDisc, row.gift)
+    ...formatPrice(row.full, month ? row.line : row.lineDisc, row.gift, row)
   ], "td", rowStyle)).join("");
-  const extra = video ? cells(["Работа с видеороликом", "—", ...(showDiscount ? ["—"] : []),
+  const extra = video ? cells(["Работа с видеороликом", "—",
     ...formatPrice(video.full, video.price, false)], "td", rowStyle) : "";
   return '<table width="100%" style="width:100%;border-collapse:collapse"><thead>' + head + '</thead><tbody>' +
     body + extra + "</tbody></table>";

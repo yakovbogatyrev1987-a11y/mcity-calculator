@@ -34,6 +34,12 @@ const singleOfferMoney = value => fmt(value) + " ₽";
 const singleOfferMonths = n => n + " " + plural(n, "месяц", "месяца", "месяцев");
 const singleOfferFormat = value => "А" + value.slice(1) + " (" + value + ")";
 
+function singleOfferDiscountBadge(row, beforeMonthDiscount = false) {
+  return !beforeMonthDiscount && !row.gift && !row.combo && row.disc > 0
+    ? ' <span data-offer-row-discount style="white-space:nowrap;font-size:10px;font-weight:700;color:' +
+      offerPrintStyle.red + '">−' + row.disc + '%</span>' : "";
+}
+
 function singleOfferOptionPrices(result) {
   // calc() уже включает скидки на позиционирование и видео в сумму по носителю.
   const rowDiscount = rows => rows.reduce(
@@ -54,21 +60,21 @@ function singleOfferRow(row, kind, beforeMonthDiscount, showFormat) {
   const previous = row.full > price && !row.gift
     ? '<span style="color:' + muted + ';font-weight:400;text-decoration:line-through;margin-right:6px">' + singleOfferMoney(row.full) + '</span>'
     : "";
-  const discount = row.gift ? "Подарок" : row.combo ? "КОМБО" : row.disc ? "−" + row.disc + "%" : "—";
+  const discount = row.gift ? "Подарок" : row.combo ? "КОМБО" : "—";
   const format = kind === "stand" && showFormat ? singleOfferFormat(row.fmt) : "";
   return [
     offerEsc(row.name) + (format ? '<span style="display:block;color:' + muted + ';font-size:11px">' + format + '</span>' : ""),
     fmt(row.count),
     '<span style="color:' + (row.gift ? gift : muted) + '">' + discount + '</span>',
     row.gift ? '<span style="color:' + gift + ';font-weight:700">В подарок</span>' :
-      previous + "<strong>" + singleOfferMoney(price) + "</strong>"
+      previous + "<strong>" + singleOfferMoney(price) + "</strong>" + singleOfferDiscountBadge(row, beforeMonthDiscount)
   ];
 }
 
 function singleOfferTable(rows, type, beforeMonthDiscount, addOn, forceFormat = false) {
   const {muted, pale, line} = offerPrintStyle;
   const allGifts = rows.length > 0 && rows.every(row => row.gift) && !addOn;
-  const hasTerms = !allGifts && rows.some(row => row.gift || row.disc || row.combo);
+  const hasTerms = !allGifts && rows.some(row => row.gift || row.combo);
   const showFormat = forceFormat || new Set(rows.map(row => row.fmt)).size > 1;
   const cols = [type === "stand" ? "Район" : "Объект", type === "stand" ? "Стендов" : "Экранов"];
   if (allGifts) cols.push("По прайсу");

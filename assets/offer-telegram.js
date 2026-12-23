@@ -81,32 +81,39 @@ function offerTelegramMessage(c){
     }
     if(r.sc.length)add('Показы на экранах — ',CFG.intensity[o.state.intensity].label,' в сутки, ролик до 10 секунд.');
     if(r.comboActive)add('КОМБО: экраны-участники по 490 ₽/экран.');
-    if(!r.stM&&!r.scM){
-      if(rate(o)===null){
-        const discounts=[...r.st,...r.sc].filter(x=>!x.gift&&x.disc>0);
-        if(discounts.length){add('Скидки:');discounts.forEach(x=>add('• ',x.name,' — ',String(x.disc),'%'));}
-      }
-      const gifts=[...new Set([...r.st,...r.sc].filter(x=>x.gift).map(x=>x.name))];
-      if(gifts.length){add('Размещение в подарок:');gifts.forEach(name=>add('• ',name));}
-    }else{
+    const rowPrice=(row,kind,beforeMonth=false)=>{
+      const price=beforeMonth?row.line:row.lineDisc;
+      const mixedFormats=kind==='stand'&&new Set(r.st.map(x=>x.fi)).size>1;
+      const name=row.name+(mixedFormats?' · '+formats(row.fmt):'');
+      if(row.gift){add('• ',name,' — ',b('в подарок'));return;}
+      const discount=!beforeMonth&&!row.combo&&row.disc>0?' · −'+row.disc+'%':'';
+      add('• ',name,' — ',...(!beforeMonth&&row.full>price?[s(fmt(row.full)+' ₽'),' → ']:[]),
+        b(fmt(price)+' ₽'),discount,row.combo?' · КОМБО':'');
+    };
+    if(r.st.length){
+      blank();add(b(hasScreens?'Стенды · стоимость по районам:':'Стоимость по районам:'));
       if(r.stM){
-        add('Стенды · акция на 2 месяца:');
-        r.stM.forEach(m=>{add(m.label+':');m.st.forEach(x=>add('• ',x.name,' — ',formats(x.fmt),x.gift?' · подарок':x.disc?' · скидка '+x.disc+'%':''));});
-      }else if(r.st.length){
-        r.st.filter(x=>x.gift||x.disc>0).forEach(x=>add('• Стенды: ',x.name,x.gift?' — подарок':' — скидка '+x.disc+'%'));
-      }
+        r.stM.forEach(m=>{
+          add(m.label+':');m.st.forEach(x=>rowPrice(x,'stand'));
+          add('Итого за '+m.label.toLowerCase()+' — ',b(fmt(m.total)+' ₽'));
+        });
+      }else r.st.forEach(x=>rowPrice(x,'stand'));
+    }
+    if(r.sc.length){
+      blank();add(b('Экраны · стоимость по объектам:'));
       if(r.scM){
-        add('Экраны · 2 месяца:');
-        r.scM.forEach(m=>{add(m.label+(m.disc?' · скидка '+m.disc+'%':'')+':');m.sc.forEach(x=>add('• ',x.name,x.gift?' — подарок':''));});
-      }else if(r.sc.length){
-        r.sc.filter(x=>x.gift||x.disc>0).forEach(x=>add('• Экраны: ',x.name,x.gift?' — подарок':' — скидка '+x.disc+'%'));
-      }
+        r.scM.forEach(m=>{
+          add(m.label+(m.disc?' · цены до скидки месяца '+m.disc+'%':'')+':');
+          m.sc.forEach(x=>rowPrice(x,'screen',true));
+          if(m.video)add('Видеоролик — ',fmt(m.video),' ₽ до скидки месяца.');
+          if(m.discSum)add('Скидка за месяц — ',b(fmt(m.discSum)+' ₽'));
+          add('Итого за '+m.label.toLowerCase()+' — ',b(fmt(m.base-m.discSum)+' ₽'));
+        });
+      }else r.sc.forEach(x=>rowPrice(x,'screen'));
     }
-    if(!r.stM&&new Set(r.st.map(x=>x.fi)).size>1){
-      add('Форматы по районам:');r.st.forEach(x=>add('• ',x.name,' — ',formats(x.fmt)));
-    }
-    if(r.posSum)add('Позиционирование ',formats(posBreakText(r.posBreak)),' включено в стоимость.');
-    if(r.videoCost)add('Видеоролик'+(o.state.videoFix?' и дополнительные корректировки':'')+' включён в стоимость.');
+    const extras=singleOfferOptionPrices(r);
+    if(r.posSum)add('Выбор места на стенде — ',b(fmt(extras.position)+' ₽'),' (включено в итог).');
+    if(r.videoCost&&!r.scM)add('Видеоролик'+(o.state.videoFix?' и дополнительные корректировки':'')+' — ',b(fmt(extras.video)+' ₽'),' (включено в итог).');
   }
   options.forEach(o=>{
     blank();
