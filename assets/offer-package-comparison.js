@@ -65,7 +65,7 @@ function offerPackageTables(groups) {
 
 function offerPackageVisuals(options, parts) {
   const items = [];
-  for (const [kind,title,source] of [["std","Стенд в лифте","assets/board_stend.jpg"],["south","Стенд у входа в лифт","assets/board-south-portrait.jpg"]]) {
+  for (const [kind,title,source] of [["std","Стенд в лифте","assets/board_stend.jpg"],["south","Стенд у входа в лифт","assets/board-south-portrait-v3.jpg"]]) {
     const samples=new Map(),rows=[];
     options.forEach(({r,state},index)=>{
       const selected=r.st.filter(row=>(isSouth(row.i)?'south':'std')===kind);
