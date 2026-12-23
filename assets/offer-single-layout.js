@@ -154,17 +154,19 @@ function offerVisualInfoCards(cards) {
     '<div style="font-size:15px;font-weight:800;margin-bottom:9px">'+offerEsc(card.title)+'</div><div style="font-size:11.5px;line-height:1.55;color:'+ink+'">'+card.body+'</div></div>').join('')+'</div>';
 }
 
-function offerSingleScreenVisualPage(item,parts,newPage=true) {
+function offerSingleVisualInfoPage(item,parts,newPage=true) {
   const {ink,line,muted,pale}=offerPrintStyle;
   const title='Как выглядит '+item.title.charAt(0).toLowerCase()+item.title.slice(1);
+  const subtitle=item.screen?'Фото экрана и параметры показа':'Фото стенда, формат и расположение объявления';
+  const cards=item.screen?item.cards:item.cards.map(card=>({...card,body:card.body.replaceAll('height:110px','height:160px').replaceAll('data-offer-fit-matrix-height="110"','data-offer-fit-matrix-height="160"')}));
   return '<div data-offer-photo-sheet'+(newPage?' data-offer-visuals-page':'')+' style="'+(newPage?'page-break-before:always;break-before:page;':'')+'color:'+ink+'">'+
-    '<div style="font-size:27px;font-weight:800;margin-bottom:8px">'+offerEsc(title)+'</div><div style="font-size:13px;color:'+muted+';margin-bottom:18px">Фото экрана и параметры показа</div>'+
-    '<table width="100%" style="width:100%;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid"><tr><td width="57%" style="padding:0 13px 0 0;vertical-align:top">'+
+    '<div style="font-size:27px;font-weight:800;margin-bottom:8px">'+offerEsc(title)+'</div><div style="font-size:13px;color:'+muted+';margin-bottom:18px">'+subtitle+'</div>'+
+    '<table data-offer-side-info width="100%" style="width:100%;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid"><tr><td width="57%" style="padding:0 13px 0 0;vertical-align:top">'+
     '<table data-offer-photo-card width="100%" cellspacing="0" cellpadding="0" style="width:100%;border:1px solid '+line+';border-radius:9px;overflow:hidden;border-collapse:separate;border-spacing:0;background:'+pale+'"><tr><td style="padding:0">'+
     '<img data-offer-photo data-offer-fit-width="375" data-offer-fit-height="590" src="'+item.source+'" alt="'+offerEsc(item.title)+'" width="1024" height="1536" style="display:block;width:100%;height:auto;border-radius:8px 8px 0 0">'+
     '</td></tr><tr><td bgcolor="'+ink+'" style="padding:9px 12px;background:'+ink+';color:white;font-size:12px;font-weight:700;text-align:left;border-radius:0 0 8px 8px">'+offerEsc(item.title)+
     (item.illustration?'<div style="font-size:9px;font-weight:400;color:#dbe5ed;margin-top:3px">Визуализация размещения</div>':'')+'</td></tr></table></td><td width="43%" style="padding:0;vertical-align:top">'+
-    offerVisualInfoCards(item.cards)+'</td></tr></table></div>'+(parts.pics||'');
+    offerVisualInfoCards(cards)+'</td></tr></table></div>'+(parts.pics||'');
 }
 
 function offerPlacementSummary(result,state=S) {
@@ -231,9 +233,18 @@ function singleOfferTerms(result) {
 /* Не более двух фото в ряд. Размеры заданы и для PDF, и для HTML Word. */
 function offerVisualPhotoPages(items, parts = {pics:""}, note = "", newPage = true) {
   if (!items.length) return parts.pics || "";
-  if(items.length===1&&items[0].screen&&items[0].cards)return offerSingleScreenVisualPage(items[0],parts,newPage);
+  if(items.length===1&&items[0].cards)return offerSingleVisualInfoPage(items[0],parts,newPage);
+  if(items.some(item=>item.sideInfo)){
+    let html='',pending=[];
+    const flush=()=>{if(pending.length){html+=offerVisualPhotoPages(pending,{pics:''},note,newPage||Boolean(html));pending=[];}};
+    for(const item of items){
+      if(item.sideInfo){flush();html+=offerSingleVisualInfoPage(item,{pics:''},newPage||Boolean(html));}
+      else pending.push(item);
+    }
+    flush();return html+(parts.pics||'');
+  }
   const {ink,line,muted} = offerPrintStyle;
-  const dimensions={"assets/board_stend.jpg":[666,1000],"assets/screen.jpg":[666,1000],"assets/board_south.jpg":[1000,698],"assets/screen-hall.jpg":[1672,941],"assets/screen-business.jpg":[1672,941],"assets/screen-hall-portrait.jpg":[1024,1536],"assets/screen-business-portrait.jpg":[1024,1536]};
+  const dimensions={"assets/board_stend.jpg":[666,1000],"assets/screen.jpg":[666,1000],"assets/board_south.jpg":[1000,698],"assets/board-south-portrait.jpg":[1024,1536],"assets/screen-hall.jpg":[1672,941],"assets/screen-business.jpg":[1672,941],"assets/screen-hall-portrait.jpg":[1024,1536],"assets/screen-business-portrait.jpg":[1024,1536]};
   const one=items.length===1;
   const ordered=[...items].sort((a,b)=>{
     const portrait=item=>{const [w,h]=dimensions[item.source]||[1,1];return h>w;};

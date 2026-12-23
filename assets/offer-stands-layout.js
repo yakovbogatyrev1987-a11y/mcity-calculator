@@ -42,9 +42,9 @@ function offerPrintPrice(result, discounts = "", badgeLabel = "", split = "") {
 function offerStandVisualPage(result, parts) {
   const layouts = [
     {kind:"std", label:"Стенд в лифте", photo:"assets/board_stend.jpg"},
-    {kind:"south", label:"Стенд у входа в лифт", photo:"assets/board_south.jpg"}
+    {kind:"south", label:"Стенд у входа в лифт", photo:"assets/board-south-portrait.jpg"}
   ].filter(item => result.st.some(row => (isSouth(row.i) ? "south" : "std") === item.kind));
-  if (layouts.length !== 1) return singleOfferVisualPage(result, parts);
+  if (layouts.length !== 1 || layouts[0].kind === 'south') return singleOfferVisualPage(result, parts);
   const {kind, label, photo} = layouts[0];
   const {ink, muted, pale, line, red} = offerPrintStyle;
   const slots = offerVisualSlots({r:result, state:S}, kind);

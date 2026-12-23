@@ -65,7 +65,7 @@ function offerPackageTables(groups) {
 
 function offerPackageVisuals(options, parts) {
   const items = [];
-  for (const [kind,title,source] of [["std","Стенд в лифте","assets/board_stend.jpg"],["south","Стенд у входа в лифт","assets/board_south.jpg"]]) {
+  for (const [kind,title,source] of [["std","Стенд в лифте","assets/board_stend.jpg"],["south","Стенд у входа в лифт","assets/board-south-portrait.jpg"]]) {
     const samples=new Map(),rows=[];
     options.forEach(({r,state},index)=>{
       const selected=r.st.filter(row=>(isSouth(row.i)?'south':'std')===kind);
@@ -88,7 +88,7 @@ function offerPackageVisuals(options, parts) {
         matrixSVG(kind,slots,false).replace('<svg ','<svg data-offer-matrix data-offer-fit-matrix-height="110" style="height:110px;max-width:100%" ')
       ).join('');
       const formatRows=rows.filter(row=>batch.some(sample=>sample.format.id===row.fmt));
-      items.push({title,source,matrix:'',maxWidth:batch.length>1?230:undefined,cards:[
+      items.push({title,source,matrix:'',sideInfo:kind==='south',illustration:kind==='south',maxWidth:batch.length>1?230:undefined,cards:[
         {title:'Формат объявления',body:'<strong>'+offerStandFormats(formatRows).split('; ').map(offerEsc).join('<br>')+'</strong>'},
         {title:'Расположение на стенде',body:(kind==='std'?'В кабине лифта':'У входа в лифт')+'<div data-offer-placement-diagram style="font-size:10px;margin-top:8px">Пример расположения объявления</div>'+matrix}
       ]});

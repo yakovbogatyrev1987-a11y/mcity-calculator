@@ -128,8 +128,12 @@ function tgText(){return offerTelegramMessage(offerComparison()).text;}
 
 function offerVisuals(c){
   const cell='padding:6px;vertical-align:top;text-align:center';let html='';
-  [['std','Стенд в лифте','assets/board_stend.jpg'],['south','Стенд у входа в лифт','assets/board_south.jpg']].forEach(([kind,label,photo])=>{
+  [['std','Стенд в лифте','assets/board_stend.jpg'],['south','Стенд у входа в лифт','assets/board-south-portrait.jpg']].forEach(([kind,label,photo])=>{
     if(!c.results.some(r=>r.st.some(x=>(isSouth(x.i)?'south':'std')===kind)))return;
+    if(kind==='south'){
+      html+=offerPackageVisuals(c.options.map(option=>({...option,r:{...option.r,st:option.r.st.filter(row=>isSouth(row.i)),sc:[]}})),{pics:''});
+      return;
+    }
     let group='';
     const matrices=c.options.map(o=>({label:o.label,slots:offerVisualSlots(o,kind)})).filter(o=>o.slots.size);
     if(matrices.length){
