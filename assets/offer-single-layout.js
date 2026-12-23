@@ -129,6 +129,44 @@ function offerScreenFrequency(state) {
   return label+' в сутки на каждом экране'+(count?' · '+fmt(count*30)+' показов за 30 дней на каждом экране':'');
 }
 
+function offerScreenVisualItems(options) {
+  return screenPlacementPhotos(options.flatMap(option=>option.r.sc)).map(photo=>{
+    const selected=options.map((option,index)=>({option,index})).filter(({option})=>screenPlacementPhotos(option.r.sc).some(value=>value.kind===photo.kind));
+    const period=option=>singleOfferMonths(option.r.twoScr||option.state.screens2m?2:option.state.screensMonths);
+    const same=new Set(selected.map(({option})=>option.state.intensity+'|'+period(option))).size===1;
+    const entries=same?[selected[0]]:selected;
+    const frequency=entries.map(({option,index})=>{
+      const label=CFG.intensity[option.state.intensity].label;
+      const number=label.match(/\d[\d\s]*/);
+      const count=number?Number(number[0].replace(/\s/g,'')):0;
+      return (!same?'<b>Вариант '+(index+1)+'</b><br>':'')+'<strong>'+offerEsc(label)+' в сутки</strong><br>Срок размещения: '+period(option)+'<br><span style="font-size:10px">На каждом экране'+(count?' · '+fmt(count*30)+' показов за 30 дней':'')+'</span>';
+    }).join('<div style="height:9px"></div>');
+    return {title:photo.label,source:photo.src,matrix:'',screen:true,illustration:photo.illustration,cards:[
+      {title:'Формат показа',body:(photo.kind==='business'?'Горизонтальный видеоэкран':'Экран 21,5″ Full HD')+'<br>Видеоролик до 10 секунд'},
+      {title:'Частота размещения',body:frequency}
+    ]};
+  });
+}
+
+function offerVisualInfoCards(cards) {
+  const {pale,line,ink}=offerPrintStyle;
+  return '<div data-offer-photo-details>'+cards.map(card=>'<div data-offer-info-card style="background:'+pale+';border:1px solid '+line+';border-radius:8px;padding:12px;margin-bottom:10px;text-align:left;color:'+ink+'">'+
+    '<div style="font-size:15px;font-weight:800;margin-bottom:9px">'+offerEsc(card.title)+'</div><div style="font-size:11.5px;line-height:1.55;color:'+ink+'">'+card.body+'</div></div>').join('')+'</div>';
+}
+
+function offerSingleScreenVisualPage(item,parts,newPage=true) {
+  const {ink,line,muted,pale}=offerPrintStyle;
+  const title='Как выглядит '+item.title.charAt(0).toLowerCase()+item.title.slice(1);
+  return '<div data-offer-photo-sheet'+(newPage?' data-offer-visuals-page':'')+' style="'+(newPage?'page-break-before:always;break-before:page;':'')+'color:'+ink+'">'+
+    '<div style="font-size:27px;font-weight:800;margin-bottom:8px">'+offerEsc(title)+'</div><div style="font-size:13px;color:'+muted+';margin-bottom:18px">Фото экрана и параметры показа</div>'+
+    '<table width="100%" style="width:100%;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid"><tr><td width="57%" style="padding:0 13px 0 0;vertical-align:top">'+
+    '<table data-offer-photo-card width="100%" cellspacing="0" cellpadding="0" style="width:100%;border:1px solid '+line+';border-radius:9px;overflow:hidden;border-collapse:separate;border-spacing:0;background:'+pale+'"><tr><td style="padding:0">'+
+    '<img data-offer-photo data-offer-fit-width="375" data-offer-fit-height="590" src="'+item.source+'" alt="'+offerEsc(item.title)+'" width="1024" height="1536" style="display:block;width:100%;height:auto;border-radius:8px 8px 0 0">'+
+    '</td></tr><tr><td bgcolor="'+ink+'" style="padding:9px 12px;background:'+ink+';color:white;font-size:12px;font-weight:700;text-align:left;border-radius:0 0 8px 8px">'+offerEsc(item.title)+
+    (item.illustration?'<div style="font-size:9px;font-weight:400;color:#dbe5ed;margin-top:3px">Визуализация размещения</div>':'')+'</td></tr></table></td><td width="43%" style="padding:0;vertical-align:top">'+
+    offerVisualInfoCards(item.cards)+'</td></tr></table></div>'+(parts.pics||'');
+}
+
 function offerPlacementSummary(result,state=S) {
   const {pale,line,muted}=offerPrintStyle;
   const cells=[];
@@ -138,7 +176,7 @@ function offerPlacementSummary(result,state=S) {
     if(result.st.some(row=>isSouth(row.i)))locations.push('у входа в лифт');
     cells.push('<b>Стенды: '+offerEsc(offerStandFormats(result.st))+'</b><br>Расположение: '+locations.join(' и '));
   }
-  if(result.sc.length)cells.push('<b>Экраны 21,5″ Full HD · ролик до 10 секунд</b><br>Расположение: '+screenPlacementLabel(result.sc)+'<br>'+offerEsc(offerScreenFrequency(state)));
+  if(result.sc.length)cells.push('<b>Экраны · ролик до 10 секунд</b><br>Расположение: '+screenPlacementLabel(result.sc)+'<br>'+offerEsc(offerScreenFrequency(state)));
   return '<table data-offer-placement-summary width="100%" style="width:100%;margin-top:10px;border-collapse:collapse;background:'+pale+';border:1px solid '+line+'"><tr>'+cells.map(text=>'<td width="'+Math.floor(100/cells.length)+'%" style="padding:9px 11px;vertical-align:top;font-size:10.5px;line-height:1.45;color:'+muted+'">'+text+'</td>').join('')+'</tr></table>';
 }
 
@@ -193,8 +231,9 @@ function singleOfferTerms(result) {
 /* Не более двух фото в ряд. Размеры заданы и для PDF, и для HTML Word. */
 function offerVisualPhotoPages(items, parts = {pics:""}, note = "", newPage = true) {
   if (!items.length) return parts.pics || "";
+  if(items.length===1&&items[0].screen&&items[0].cards)return offerSingleScreenVisualPage(items[0],parts,newPage);
   const {ink,line,muted} = offerPrintStyle;
-  const dimensions={"assets/board_stend.jpg":[666,1000],"assets/screen.jpg":[666,1000],"assets/board_south.jpg":[1000,698],"assets/screen-hall.jpg":[1672,941],"assets/screen-business.jpg":[1672,941]};
+  const dimensions={"assets/board_stend.jpg":[666,1000],"assets/screen.jpg":[666,1000],"assets/board_south.jpg":[1000,698],"assets/screen-hall.jpg":[1672,941],"assets/screen-business.jpg":[1672,941],"assets/screen-hall-portrait.jpg":[1024,1536],"assets/screen-business-portrait.jpg":[1024,1536]};
   const one=items.length===1;
   const ordered=[...items].sort((a,b)=>{
     const portrait=item=>{const [w,h]=dimensions[item.source]||[1,1];return h>w;};
@@ -211,11 +250,18 @@ function offerVisualPhotoPages(items, parts = {pics:""}, note = "", newPage = tr
       '<img data-offer-photo data-offer-fit-width="'+(group.length===1?Math.min(maxWidth,520):Math.min(maxWidth,270))+'" data-offer-fit-height="800" width="'+w+'" height="'+h+'" alt="'+offerEsc(item.title)+'" src="'+item.source+'" style="display:block;width:100%;height:auto;border-radius:8px 8px 0 0">'+
       '</td></tr><tr><td bgcolor="'+ink+'" style="padding:9px 12px;background:'+ink+';color:white;text-align:left;font-size:12px;font-weight:700;border-radius:0 0 8px 8px">'+offerEsc(item.title)+
       (item.illustration?'<div style="font-size:9px;font-weight:400;color:#dbe5ed;margin-top:3px">Визуализация размещения</div>':"")+'</td></tr></table>'+
-      (item.details?'<div data-offer-photo-details style="font-size:11px;line-height:1.45;color:'+muted+';padding:9px 4px 0;text-align:left">'+item.details+'</div>':'')+
-      (item.matrix?'<div data-offer-placement-diagram style="font-size:10px;color:'+muted+';margin-top:10px">Расположение объявления на стенде</div>'+item.matrix:"")+'</td>';
+      (item.cards?'<div style="margin-top:10px">'+offerVisualInfoCards(item.cards)+'</div>':item.details?'<div data-offer-photo-details style="font-size:11px;line-height:1.45;color:'+muted+';padding:9px 4px 0;text-align:left">'+item.details+'</div>':'')+
+      (!item.cards&&item.matrix?'<div data-offer-placement-diagram style="font-size:10px;color:'+muted+';margin-top:10px">Пример расположения объявления на стенде</div>'+item.matrix:"")+'</td>';
   }).join("")+'</tr></table>';
   const groups = [];
-  for(let i=0;i<ordered.length;i+=2) groups.push(row(ordered.slice(i,i+2)));
+  for(let i=0;i<ordered.length;i+=2){
+    const batch=ordered.slice(i,i+2);let content=row(batch);
+    for(const limit of [290,270,250,230,210,190]){
+      if(offerFitsOnCover(heading+content))break;
+      content=row(batch.map(item=>({...item,maxWidth:Math.min(item.maxWidth||999,limit)})));
+    }
+    groups.push(content);
+  }
   const pages = []; let current = [];
   for(const group of groups){
     if(current.length && !offerFitsOnCover(heading+current.join("")+group)){pages.push(current);current=[];}
@@ -227,15 +273,7 @@ function offerVisualPhotoPages(items, parts = {pics:""}, note = "", newPage = tr
 }
 
 function singleOfferVisualPage(result, parts) {
-  const items = [];
-  for (const [kind,title,source] of [["std","Стенд в лифте","assets/board_stend.jpg"],["south","Стенд у входа в лифт","assets/board_south.jpg"]]) {
-    if(!result.st.some(row=>(isSouth(row.i)?"south":"std")===kind))continue;
-    const slots=offerVisualSlots({r:result,state:S},kind);
-    items.push({title,source,matrix:slots.size?matrixSVG(kind,slots,false).replace("<svg ",'<svg data-offer-matrix style="height:95px;max-width:100%" '):""});
-  }
-  items.push(...screenPlacementPhotos(result.sc).map(photo=>({title:photo.label,source:photo.src,matrix:"",illustration:photo.illustration})));
-  const note=result.sc.length?CFG.intensity[S.intensity].label+' в сутки · ролик до 10 секунд':"";
-  return offerVisualPhotoPages(items,parts,note);
+  return offerPackageVisuals([{r:result,state:offerState()}],parts);
 }
 
 function buildSingleOfferLayout(result, parts, date) {

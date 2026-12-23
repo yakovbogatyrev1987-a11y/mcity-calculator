@@ -1,8 +1,8 @@
 /* В проверенной адресной книге звёздочкой помечены экраны в холлах. */
 const SCREEN_PLACEMENT_PHOTOS = [
   {kind:"lift", label:"Экран в лифте", src:"assets/screen.jpg", illustration:false},
-  {kind:"hall", label:"Экран в холле жилого дома", src:"assets/screen-hall.jpg", illustration:true},
-  {kind:"business", label:"Экран в бизнес-центре", src:"assets/screen-business.jpg", illustration:true}
+  {kind:"hall", label:"Экран в холле жилого дома", src:"assets/screen-hall-portrait.jpg", illustration:true},
+  {kind:"business", label:"Экран в бизнес-центре", src:"assets/screen-business-portrait.jpg", illustration:true}
 ];
 
 const screenIsHall = address => /\*\s*$/.test(String(address));

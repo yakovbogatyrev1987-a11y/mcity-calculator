@@ -4,8 +4,8 @@ function offerScreensTable(rows, video, month = null) {
 }
 
 function offerScreenVisualPage(parts, intensity, duration, rows) {
-  const items=screenPlacementPhotos(rows).map(photo=>({title:photo.label,source:photo.src,matrix:"",illustration:photo.illustration}));
-  return offerVisualPhotoPages(items,parts,'Экран 21,5″ Full HD · ролик до 10 секунд · '+intensity+' в сутки · '+duration);
+  const items=offerScreenVisualItems([{r:{sc:rows,twoScr:S.screens2m},state:offerState()}]);
+  return offerVisualPhotoPages(items,parts);
 }
 
 function buildScreenOffer(result, parts, date) {

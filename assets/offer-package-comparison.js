@@ -88,17 +88,13 @@ function offerPackageVisuals(options, parts) {
         matrixSVG(kind,slots,false).replace('<svg ','<svg data-offer-matrix data-offer-fit-matrix-height="110" style="height:110px;max-width:100%" ')
       ).join('');
       const formatRows=rows.filter(row=>batch.some(sample=>sample.format.id===row.fmt));
-      items.push({title,source,matrix,maxWidth:batch.length>1?270:undefined,
-        details:'<b>Формат: '+offerEsc(offerStandFormats(formatRows))+'</b><br>Расположение: '+(kind==='std'?'в кабине лифта':'у входа в лифт')});
+      items.push({title,source,matrix:'',maxWidth:batch.length>1?230:undefined,cards:[
+        {title:'Формат объявления',body:'<strong>'+offerStandFormats(formatRows).split('; ').map(offerEsc).join('<br>')+'</strong>'},
+        {title:'Расположение на стенде',body:(kind==='std'?'В кабине лифта':'У входа в лифт')+'<div data-offer-placement-diagram style="font-size:10px;margin-top:8px">Пример расположения объявления</div>'+matrix}
+      ]});
     }
   }
-  items.push(...screenPlacementPhotos(options.flatMap(o=>o.r.sc)).map(photo=>{
-    const selected=options.map((option,index)=>({option,index})).filter(({option})=>screenPlacementPhotos(option.r.sc).some(value=>value.kind===photo.kind));
-    const same=new Set(selected.map(({option})=>option.state.intensity)).size===1;
-    const frequency=same?[offerScreenFrequency(selected[0].option.state)]:selected.map(({option,index})=>'Вариант '+(index+1)+': '+offerScreenFrequency(option.state));
-    return {title:photo.label,source:photo.src,matrix:'',illustration:photo.illustration,
-      details:'<b>Экран 21,5″ Full HD · ролик до 10 секунд</b><br>'+frequency.map(offerEsc).join('<br>')};
-  }));
+  items.push(...offerScreenVisualItems(options));
   return offerVisualPhotoPages(items,parts);
 }
 

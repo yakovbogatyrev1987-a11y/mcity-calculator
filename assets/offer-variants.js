@@ -141,7 +141,7 @@ function offerVisuals(c){
     // Одна неделимая строка сохраняет схемы и фото вместе и в PDF, и в Word.
     html+='<table data-offer-visual-group width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid"><tr style="page-break-inside:avoid;break-inside:avoid"><td style="padding:0;border:0">'+group+'</td></tr></table>';
   });
-  const screenItems=screenPlacementPhotos(c.results.flatMap(r=>r.sc)).map(photo=>({title:photo.label,source:photo.src,matrix:'',illustration:photo.illustration}));
+  const screenItems=offerScreenVisualItems(c.options);
   if(screenItems.length)html+=offerVisualPhotoPages(screenItems,{pics:''},'',false);
   return html;
 }
