@@ -1,28 +1,15 @@
 /* Первый и второй листы для экранов по согласованному шаблону «Тайги». */
 function offerScreensTable(rows, video, month = null) {
-  const {ink, muted, red, gift, line} = offerPrintStyle;
-  const showFull = rows.some(row => row.gift || (!month && row.full > row.lineDisc)) ||
-    Boolean(!month && video && video.full > video.price);
-  const headings = ["Объект", "Экранов",
-    ...(showFull ? ["По прайсу"] : []), month && month.disc ? "До скидки месяца" : "Ваша цена"];
-  const cells = (values, tag, css) => '<tr style="break-inside:avoid;page-break-inside:avoid">' + values.map((value, i) =>
-    "<" + tag + ' style="' + css + ";text-align:" + (i ? "right;white-space:nowrap" : "left") + '">' + value + "</" + tag + ">"
-  ).join("") + "</tr>";
-  const head = cells(headings, "th", "padding:9px 5px;border-bottom:1px solid " + line + ";font-size:10px;font-weight:400;color:" + muted);
-  const rowStyle = "padding:10px 5px;border-bottom:1px solid " + line + ";font-size:12px;vertical-align:middle";
-  const formatPrice = (full, price, isGift, row = {}) => [
-    ...(showFull ? [full > price ? '<s style="color:' + muted + '">' + singleOfferMoney(full) + "</s>" : "—"] : []),
-    '<strong style="font-size:15px;color:' + (isGift ? gift : full > price ? red : ink) + '">' +
-      (isGift ? "В подарок" : singleOfferMoney(price)) + "</strong>" + singleOfferDiscountBadge(row, Boolean(month))
-  ];
-  const body = rows.map(row => cells([
-    "<strong>" + offerEsc(row.name) + "</strong>", fmt(row.count),
-    ...formatPrice(row.full, month ? row.line : row.lineDisc, row.gift, row)
-  ], "td", rowStyle)).join("");
-  const extra = video ? cells(["Работа с видеороликом", "—",
-    ...formatPrice(video.full, video.price, false)], "td", rowStyle) : "";
-  return '<table width="100%" style="width:100%;border-collapse:collapse"><thead>' + head + '</thead><tbody>' +
-    body + extra + "</tbody></table>";
+  const {ink,muted,red,gift,line}=offerPrintStyle;
+  const titles=["Объект","Экранов","Условия",month?.disc?"До скидки месяца":"Стоимость"];
+  const cells=(values,tag,css)=>'<tr style="break-inside:avoid;page-break-inside:avoid">'+values.map((value,i)=>'<'+tag+' style="'+css+';text-align:'+(i?'right;white-space:nowrap':'left')+'">'+value+'</'+tag+'>').join("")+'</tr>';
+  const head=cells(titles,"th","padding:9px 5px;border-bottom:1px solid "+line+";font-size:10px;font-weight:400;color:"+muted);
+  const css="padding:10px 5px;border-bottom:1px solid "+line+";font-size:12px;vertical-align:middle";
+  const price=(full,value,isGift)=> (!month&&!isGift&&full>value?'<s style="color:'+muted+';margin-right:6px">'+singleOfferMoney(full)+'</s>':"")+
+    '<strong style="font-size:15px;color:'+(isGift?gift:!month&&full>value?red:ink)+'">'+(isGift?'В подарок':singleOfferMoney(value))+'</strong>';
+  const body=rows.map(row=>cells(['<strong>'+offerEsc(row.name)+'</strong>',fmt(row.count),row.gift?'Подарок':row.combo?'КОМБО':!month&&row.disc?'−'+row.disc+'%':'—',price(row.full,month?row.line:row.lineDisc,row.gift)],"td",css)).join("");
+  const extra=video?cells(['Работа с видеороликом','—','—',price(video.full,video.price,false)],"td",css):"";
+  return '<table width="100%" style="width:100%;border-collapse:collapse"><thead>'+head+'</thead><tbody>'+body+extra+'</tbody></table>';
 }
 
 function offerScreenVisualPage(parts, intensity, duration, rows) {

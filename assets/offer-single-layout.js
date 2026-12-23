@@ -60,23 +60,23 @@ function singleOfferRow(row, kind, beforeMonthDiscount, showFormat) {
   const previous = row.full > price && !row.gift
     ? '<span style="color:' + muted + ';font-weight:400;text-decoration:line-through;margin-right:6px">' + singleOfferMoney(row.full) + '</span>'
     : "";
-  const discount = row.gift ? "Подарок" : row.combo ? "КОМБО" : "—";
+  const discount = row.gift ? "Подарок" : row.combo ? "КОМБО" : !beforeMonthDiscount && row.disc ? "−" + row.disc + "%" : "—";
   const format = kind === "stand" && showFormat ? singleOfferFormat(row.fmt) : "";
   return [
     offerEsc(row.name) + (format ? '<span style="display:block;color:' + muted + ';font-size:11px">' + format + '</span>' : ""),
     fmt(row.count),
     '<span style="color:' + (row.gift ? gift : muted) + '">' + discount + '</span>',
     row.gift ? '<span style="color:' + gift + ';font-weight:700">В подарок</span>' :
-      previous + "<strong>" + singleOfferMoney(price) + "</strong>" + singleOfferDiscountBadge(row, beforeMonthDiscount)
+      previous + "<strong>" + singleOfferMoney(price) + "</strong>"
   ];
 }
 
 function singleOfferTable(rows, type, beforeMonthDiscount, addOn, forceFormat = false) {
   const {muted, pale, line} = offerPrintStyle;
   const allGifts = rows.length > 0 && rows.every(row => row.gift) && !addOn;
-  const hasTerms = !allGifts && rows.some(row => row.gift || row.combo);
-  const showFormat = forceFormat || new Set(rows.map(row => row.fmt)).size > 1;
-  const cols = [type === "stand" ? "Район" : "Объект", type === "stand" ? "Стендов" : "Экранов"];
+  const hasTerms = !allGifts;
+  const showFormat = type === "stand";
+  const cols = [type === "stand" ? "Район" : "Объект", ...(showFormat ? ["Формат"] : []), type === "stand" ? "Стендов" : "Экранов"];
   if (allGifts) cols.push("По прайсу");
   else if (hasTerms) cols.push("Условия");
   cols.push(allGifts ? "Для вас" : beforeMonthDiscount ? "До скидки месяца" : "Стоимость");
@@ -86,11 +86,11 @@ function singleOfferTable(rows, type, beforeMonthDiscount, addOn, forceFormat = 
   const head = cells(cols, "th", "padding:7px 9px;background:" + pale + ";font-size:11px;color:" + muted);
   const rowStyle = "padding:7px 9px;border-bottom:1px solid " + line + ";font-size:12.5px;line-height:1.26;vertical-align:middle";
   const content = rows.map(row => {
-    const [label, count, condition, amount] = singleOfferRow(row, type, beforeMonthDiscount, showFormat);
+    const [label, count, condition, amount] = singleOfferRow(row, type, beforeMonthDiscount, false);
     const middle = allGifts ? [singleOfferMoney(row.full)] : hasTerms ? [condition] : [];
-    return cells([label, count, ...middle, amount], "td", rowStyle);
+    return cells([label, ...(showFormat ? [singleOfferFormat(row.fmt)] : []), count, ...middle, amount], "td", rowStyle);
   }).join("");
-  const extra = addOn ? cells([addOn.name, "—", ...(hasTerms ? ["—"] : []), singleOfferMoney(addOn.price)], "td", rowStyle) : "";
+  const extra = addOn ? cells([addOn.name, ...(showFormat ? ["—"] : []), "—", ...(hasTerms ? ["—"] : []), singleOfferMoney(addOn.price)], "td", rowStyle) : "";
   return '<table width="100%" cellspacing="0" style="width:100%;border-collapse:collapse"><thead>' + head +
     "</thead><tbody>" + content + extra + "</tbody></table>";
 }
@@ -147,19 +147,26 @@ function singleOfferTerms(result) {
 function offerVisualPhotoPages(items, parts = {pics:""}, note = "", newPage = true) {
   if (!items.length) return parts.pics || "";
   const {ink,line,muted} = offerPrintStyle;
-  const one = items.length === 1, imageHeight = one ? 400 : 195;
-  const heading = '<div style="font-size:25px;font-weight:800;margin:0 8px 8px">Как выглядит размещение</div>' +
-    (note ? '<div style="font-size:11px;color:' + muted + ';margin:0 8px 12px">' + offerEsc(note) + '</div>' : "");
-  const row = group => '<table data-offer-photo-row width="100%" style="width:100%;table-layout:fixed;border-collapse:separate;border-spacing:8px;page-break-inside:avoid;break-inside:avoid"><tr>' + group.map(item =>
-    '<td width="' + Math.floor(100/group.length) + '%" style="vertical-align:top;padding:12px;border:1px solid ' + line + ';border-radius:8px;text-align:center">' +
-    '<div style="font-size:14px;font-weight:700;color:' + ink + ';margin-bottom:10px">' + offerEsc(item.title) + '</div>' +
-    '<img data-offer-photo data-offer-fit-width="' + (group.length === 1 ? 520 : 270) + '" data-offer-fit-height="' + imageHeight + '" alt="' + offerEsc(item.title) + '" src="' + item.source +
-    '" style="display:block;width:100%;height:' + imageHeight + 'px;object-fit:contain;margin:0 auto">' +
-    (item.illustration ? '<div style="font-size:9px;color:' + muted + ';margin-top:7px">Визуализация размещения</div>' : "") +
-    (item.matrix ? '<div style="font-size:10px;color:' + muted + ';margin-top:10px">Пример места на стенде</div>' + item.matrix : "") + '</td>'
-  ).join("") + '</tr></table>';
+  const dimensions={"assets/board_stend.jpg":[666,1000],"assets/screen.jpg":[666,1000],"assets/board_south.jpg":[1000,698],"assets/screen-hall.jpg":[1672,941],"assets/screen-business.jpg":[1672,941]};
+  const one=items.length===1;
+  const ordered=[...items].sort((a,b)=>{
+    const portrait=item=>{const [w,h]=dimensions[item.source]||[1,1];return h>w;};
+    return Number(portrait(b))-Number(portrait(a));
+  });
+  const heading='<div style="font-size:25px;font-weight:800;margin:0 8px 8px">Как выглядит размещение</div>'+
+    (note?'<div style="font-size:11px;color:'+muted+';margin:0 8px 12px">'+offerEsc(note)+'</div>':"");
+  const row=group=>'<table data-offer-photo-row width="100%" style="width:100%;table-layout:fixed;border-collapse:separate;border-spacing:8px;page-break-inside:avoid;break-inside:avoid"><tr>'+group.map(item=>{
+    const [w,h]=dimensions[item.source]||[1672,941],portrait=h>w;
+    const maxWidth=group.length===1?(portrait?360:one?668:520):320;
+    return '<td width="'+Math.floor(100/group.length)+'%" style="vertical-align:top;padding:0;text-align:center">'+
+      '<table data-offer-photo-card width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:'+maxWidth+'px;margin:0 auto;border:1px solid '+line+';border-collapse:separate;border-spacing:0;border-radius:9px;overflow:hidden"><tr><td style="padding:0">'+
+      '<img data-offer-photo data-offer-fit-width="'+(group.length===1?Math.min(maxWidth,520):270)+'" data-offer-fit-height="800" width="'+w+'" height="'+h+'" alt="'+offerEsc(item.title)+'" src="'+item.source+'" style="display:block;width:100%;height:auto;border-radius:8px 8px 0 0">'+
+      '</td></tr><tr><td bgcolor="'+ink+'" style="padding:9px 12px;background:'+ink+';color:white;text-align:left;font-size:12px;font-weight:700;border-radius:0 0 8px 8px">'+offerEsc(item.title)+
+      (item.illustration?'<div style="font-size:9px;font-weight:400;color:#dbe5ed;margin-top:3px">Визуализация размещения</div>':"")+'</td></tr></table>'+
+      (item.matrix?'<div style="font-size:10px;color:'+muted+';margin-top:10px">Пример места на стенде</div>'+item.matrix:"")+'</td>';
+  }).join("")+'</tr></table>';
   const groups = [];
-  for(let i=0;i<items.length;i+=2) groups.push(row(items.slice(i,i+2)));
+  for(let i=0;i<ordered.length;i+=2) groups.push(row(ordered.slice(i,i+2)));
   const pages = []; let current = [];
   for(const group of groups){
     if(current.length && !offerFitsOnCover(heading+current.join("")+group)){pages.push(current);current=[];}

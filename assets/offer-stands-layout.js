@@ -5,30 +5,16 @@ function offerStandsDiscounts(rows) {
 }
 
 function offerStandsTable(rows, showFormat, position) {
-  const {muted, red, gift, line} = offerPrintStyle;
-  const titles = ["Район", ...(showFormat ? ["Формат"] : []), "Стендов", "По прайсу", "Ваша цена"];
-  const cell = (tag, value, style, span = 1) =>
-    "<" + tag + ' style="' + style + '"' + (span > 1 ? ' colspan="' + span + '"' : "") + ">" + value + "</" + tag + ">";
-  const header = titles.map((title, i) => cell("th", title,
-    "padding:9px 5px;border-bottom:1px solid " + line + ";font-size:10px;font-weight:400;color:" + muted +
-    ";text-align:" + (i === 0 ? "left" : "right") + (i > 0 ? ";white-space:nowrap" : ""))).join("");
-  const money = (old, value, isGift, row = {}) => [
-    old === value ? "—" : '<s style="color:' + muted + '">' + singleOfferMoney(old) + "</s>",
-    '<strong style="font-size:15px;color:' + (isGift ? gift : old > value ? red : offerPrintStyle.ink) + '">' +
-      (isGift ? "В подарок" : singleOfferMoney(value)) + "</strong>" + singleOfferDiscountBadge(row)
-  ];
-  const cols = items => items.map((value, i) => cell("td", value,
-    "padding:10px 5px;border-bottom:1px solid " + line + ";font-size:12px;vertical-align:middle;text-align:" +
-    (i === 0 ? "left" : "right") + (i > 0 ? ";white-space:nowrap" : ""))).join("");
-  const items = rows.map(row => {
-    const format = showFormat ? [singleOfferFormat(row.fmt)] : [];
-    return '<tr style="break-inside:avoid;page-break-inside:avoid">' + cols(["<strong>" + offerEsc(row.name) + "</strong>", ...format, fmt(row.count),
-      ...money(row.full, row.lineDisc, row.gift, row)]) + "</tr>";
-  });
-  const positionRow = position ? '<tr style="break-inside:avoid;page-break-inside:avoid">' + cols(["Выбор места на стенде", ...(showFormat ? ["—"] : []), "—",
-    ...money(position.full, position.price, false)]) + "</tr>" : "";
-  return '<table width="100%" style="width:100%;border-collapse:collapse"><thead><tr>' + header +
-    "</tr></thead><tbody>" + items.join("") + positionRow + "</tbody></table>";
+  const {muted,red,gift,line,ink}=offerPrintStyle;
+  const titles=["Район","Формат","Стендов","Условия","Стоимость"];
+  const cells=(values,tag,style)=>'<tr style="break-inside:avoid;page-break-inside:avoid">'+values.map((value,i)=>'<'+tag+' style="'+style+';text-align:'+(i?'right':'left')+(i?';white-space:nowrap':'')+'">'+value+'</'+tag+'>').join("")+'</tr>';
+  const head=cells(titles,"th","padding:9px 5px;border-bottom:1px solid "+line+";font-size:10px;font-weight:400;color:"+muted);
+  const money=(full,price,isGift)=> (full>price&&!isGift?'<s style="color:'+muted+';margin-right:6px">'+singleOfferMoney(full)+'</s>':"")+
+    '<strong style="font-size:15px;color:'+(isGift?gift:full>price?red:ink)+'">'+(isGift?'В подарок':singleOfferMoney(price))+'</strong>';
+  const css="padding:10px 5px;border-bottom:1px solid "+line+";font-size:12px;vertical-align:middle";
+  const body=rows.map(row=>cells(['<strong>'+offerEsc(row.name)+'</strong>',singleOfferFormat(row.fmt),fmt(row.count),row.gift?'Подарок':row.disc?'−'+row.disc+'%':'—',money(row.full,row.lineDisc,row.gift)],"td",css)).join("");
+  const extra=position?cells(['Выбор места на стенде','—','—','—',money(position.full,position.price,false)],"td",css):"";
+  return '<table width="100%" style="width:100%;border-collapse:collapse"><thead>'+head+'</thead><tbody>'+body+extra+'</tbody></table>';
 }
 
 function offerStandsPrice(result) {
