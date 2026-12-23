@@ -127,6 +127,7 @@ function offerVisualSlots(o,kind){
 function tgText(){return offerTelegramMessage(offerComparison()).text;}
 
 function offerVisuals(c){
+  if(c.results.some(r=>r.st.some(row=>!isSouth(row.i)))&&c.results.some(r=>r.st.some(row=>isSouth(row.i))))return offerPackageVisuals(c.options,{pics:''});
   const cell='padding:6px;vertical-align:top;text-align:center';let html='';
   [['std','Стенд в лифте','assets/board_stend.jpg'],['south','Стенд у входа в лифт','assets/board-south-portrait.jpg']].forEach(([kind,label,photo])=>{
     if(!c.results.some(r=>r.st.some(x=>(isSouth(x.i)?'south':'std')===kind)))return;

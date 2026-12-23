@@ -88,7 +88,7 @@ function offerPackageVisuals(options, parts) {
         matrixSVG(kind,slots,false).replace('<svg ','<svg data-offer-matrix data-offer-fit-matrix-height="110" style="height:110px;max-width:100%" ')
       ).join('');
       const formatRows=rows.filter(row=>batch.some(sample=>sample.format.id===row.fmt));
-      items.push({title,source,matrix:'',sideInfo:kind==='south',illustration:kind==='south',maxWidth:batch.length>1?230:undefined,cards:[
+      items.push({title,source,standKind:kind,matrix:'',sideInfo:kind==='south',illustration:kind==='south',maxWidth:batch.length>1?230:undefined,cards:[
         {title:'Формат объявления',body:'<strong>'+offerStandFormats(formatRows).split('; ').map(offerEsc).join('<br>')+'</strong>'},
         {title:'Расположение на стенде',body:(kind==='std'?'В кабине лифта':'У входа в лифт')+'<div data-offer-placement-diagram style="font-size:10px;margin-top:8px">Пример расположения объявления</div>'+matrix}
       ]});

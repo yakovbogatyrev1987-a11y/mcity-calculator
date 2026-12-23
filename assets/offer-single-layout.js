@@ -148,10 +148,25 @@ function offerScreenVisualItems(options) {
   });
 }
 
-function offerVisualInfoCards(cards) {
+function offerVisualInfoCards(cards,compact=false) {
   const {pale,line,ink}=offerPrintStyle;
-  return '<div data-offer-photo-details>'+cards.map(card=>'<div data-offer-info-card style="background:'+pale+';border:1px solid '+line+';border-radius:8px;padding:12px;margin-bottom:10px;text-align:left;color:'+ink+'">'+
-    '<div style="font-size:15px;font-weight:800;margin-bottom:9px">'+offerEsc(card.title)+'</div><div style="font-size:11.5px;line-height:1.55;color:'+ink+'">'+card.body+'</div></div>').join('')+'</div>';
+  return '<div data-offer-photo-details>'+cards.map(card=>'<div data-offer-info-card style="background:'+pale+';border:1px solid '+line+';border-radius:8px;padding:'+(compact?9:12)+'px;margin-bottom:'+(compact?7:10)+'px;text-align:left;color:'+ink+'">'+
+    '<div style="font-size:'+(compact?13:15)+'px;font-weight:800;margin-bottom:'+(compact?6:9)+'px">'+offerEsc(card.title)+'</div><div style="font-size:'+(compact?10.5:11.5)+'px;line-height:'+(compact?1.35:1.55)+';color:'+ink+'">'+card.body+'</div></div>').join('')+'</div>';
+}
+
+function offerStackedStandVisualPage(items,newPage=true) {
+  const {ink,line,pale}=offerPrintStyle;
+  const rows=items.map(item=>{
+    const count=item.cards.reduce((n,card)=>n+(card.body.match(/data-offer-matrix /g)||[]).length,0);
+    const height=count>1?110:135;
+    const cards=item.cards.map(card=>({...card,body:card.body.replaceAll('height:110px','height:'+height+'px').replaceAll('data-offer-fit-matrix-height="110"','data-offer-fit-matrix-height="'+height+'"')}));
+    return '<table data-offer-side-info data-offer-stand-row data-offer-stand-kind="'+item.standKind+'" width="100%" style="width:100%;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid;margin-bottom:12px"><tr><td width="34%" style="padding:0 12px 0 0;vertical-align:top">'+
+      '<table data-offer-photo-card width="100%" cellspacing="0" cellpadding="0" style="width:100%;border:1px solid '+line+';border-radius:8px;overflow:hidden;border-collapse:separate;border-spacing:0;background:'+pale+'"><tr><td style="padding:0">'+
+      '<img data-offer-photo data-offer-fit-width="220" data-offer-fit-height="350" src="'+item.source+'" alt="'+offerEsc(item.title)+'" width="1024" height="1536" style="display:block;width:100%;height:auto;border-radius:7px 7px 0 0">'+
+      '</td></tr><tr><td bgcolor="'+ink+'" style="padding:7px 9px;background:'+ink+';color:white;font-size:11px;font-weight:700;text-align:left;border-radius:0 0 7px 7px">'+offerEsc(item.title)+
+      (item.illustration?'<div style="font-size:8px;font-weight:400;color:#dbe5ed;margin-top:2px">Визуализация размещения</div>':'')+'</td></tr></table></td><td width="66%" style="padding:0;vertical-align:top">'+offerVisualInfoCards(cards,true)+'</td></tr></table>';
+  }).join('');
+  return '<div data-offer-photo-sheet data-offer-visuals-page data-offer-stacked-stands style="'+(newPage?'page-break-before:always;break-before:page;':'')+'page-break-inside:avoid;break-inside:avoid;color:'+ink+'"><div style="font-size:25px;font-weight:800;margin-bottom:12px">Как выглядит размещение</div>'+rows+'</div>';
 }
 
 function offerSingleVisualInfoPage(item,parts,newPage=true) {
@@ -233,6 +248,16 @@ function singleOfferTerms(result) {
 /* Не более двух фото в ряд. Размеры заданы и для PDF, и для HTML Word. */
 function offerVisualPhotoPages(items, parts = {pics:""}, note = "", newPage = true) {
   if (!items.length) return parts.pics || "";
+  const regular=items.filter(item=>item.standKind==='std'),south=items.filter(item=>item.standKind==='south');
+  if(regular.length&&south.length){
+    const paired=new Set();let html='';
+    for(let i=0;i<Math.min(regular.length,south.length);i++){
+      html+=offerStackedStandVisualPage([regular[i],south[i]],newPage||Boolean(html));paired.add(regular[i]);paired.add(south[i]);
+    }
+    const rest=items.filter(item=>!paired.has(item));
+    if(rest.length)html+=offerVisualPhotoPages(rest,{pics:''},note,true);
+    return html+(parts.pics||'');
+  }
   if(items.length===1&&items[0].cards)return offerSingleVisualInfoPage(items[0],parts,newPage);
   if(items.some(item=>item.sideInfo)){
     let html='',pending=[];
