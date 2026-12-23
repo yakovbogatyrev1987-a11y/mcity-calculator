@@ -355,11 +355,11 @@
 <script src="assets/offer-variants.js?v=20261223-cards"></script>
 <script src="assets/offer-layout.js?v=20261223-cards"></script>
 <script src="assets/offer-telegram.js?v=20261223-cards"></script>
-<script src="assets/offer-single-layout.js?v=20261223-prices2"></script>
+<script src="assets/offer-single-layout.js?v=20261223-specs"></script>
 <script src="assets/offer-print-pagination.js"></script>
 <script src="assets/offer-stands-layout.js?v=20261223-prices"></script>
 <script src="assets/offer-screens-layout.js?v=20261223-prices"></script>
-<script src="assets/offer-package-comparison.js?v=20261223-prices"></script>
+<script src="assets/offer-package-comparison.js?v=20261223-specs"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const fmt=n=>Math.round(n).toLocaleString("ru-RU");
@@ -924,7 +924,7 @@ async function exportWord(){
       im.src=png.data;
       if(svg.hasAttribute('data-offer-matrix')){
         const cols=svg.closest('tr')?svg.closest('tr').children.length:1;
-        sizeImg(im,png.w,png.h,Math.floor(560/cols)-12,145);
+        sizeImg(im,png.w,png.h,Math.floor(560/cols)-12,+svg.dataset.offerFitMatrixHeight||145);
       }else sizeImg(im,png.w,png.h,300,210);
       svg.replaceWith(im);}
     else svg.remove();

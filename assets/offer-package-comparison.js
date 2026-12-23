@@ -66,9 +66,39 @@ function offerPackageTables(groups) {
 function offerPackageVisuals(options, parts) {
   const items = [];
   for (const [kind,title,source] of [["std","Стенд в лифте","assets/board_stend.jpg"],["south","Стенд у входа в лифт","assets/board_south.jpg"]]) {
-    if(options.some(({r})=>r.st.some(row=>(isSouth(row.i)?"south":"std")===kind)))items.push({title,source,matrix:""});
+    const samples=new Map(),rows=[];
+    options.forEach(({r,state},index)=>{
+      const selected=r.st.filter(row=>(isSouth(row.i)?'south':'std')===kind);
+      rows.push(...selected);
+      for(const fi of [...new Set(selected.map(row=>row.fi))]){
+        const formatRows=selected.filter(row=>row.fi===fi);
+        const slots=offerVisualSlots({r:{...r,st:formatRows},state},kind);
+        const key=CFG.formats[fi].id+'|'+[...slots].sort((a,b)=>a-b).join(',');
+        if(!samples.has(key))samples.set(key,{format:CFG.formats[fi],slots,variants:[]});
+        samples.get(key).variants.push(index+1);
+      }
+    });
+    if(!rows.length)continue;
+    const list=[...samples.values()];
+    for(let start=0;start<list.length;start+=2){
+      const batch=list.slice(start,start+2);
+      const matrix=batch.map(({format,slots,variants})=>
+        '<div style="font-size:11px;font-weight:700;margin:7px 0 3px">'+format.id+
+        (options.length>1?' · вариант '+variants.join(' / '):'')+'</div>'+
+        matrixSVG(kind,slots,false).replace('<svg ','<svg data-offer-matrix data-offer-fit-matrix-height="110" style="height:110px;max-width:100%" ')
+      ).join('');
+      const formatRows=rows.filter(row=>batch.some(sample=>sample.format.id===row.fmt));
+      items.push({title,source,matrix,maxWidth:batch.length>1?270:undefined,
+        details:'<b>Формат: '+offerEsc(offerStandFormats(formatRows))+'</b><br>Расположение: '+(kind==='std'?'в кабине лифта':'у входа в лифт')});
+    }
   }
-  items.push(...screenPlacementPhotos(options.flatMap(o=>o.r.sc)).map(photo=>({title:photo.label,source:photo.src,matrix:"",illustration:photo.illustration})));
+  items.push(...screenPlacementPhotos(options.flatMap(o=>o.r.sc)).map(photo=>{
+    const selected=options.map((option,index)=>({option,index})).filter(({option})=>screenPlacementPhotos(option.r.sc).some(value=>value.kind===photo.kind));
+    const same=new Set(selected.map(({option})=>option.state.intensity)).size===1;
+    const frequency=same?[offerScreenFrequency(selected[0].option.state)]:selected.map(({option,index})=>'Вариант '+(index+1)+': '+offerScreenFrequency(option.state));
+    return {title:photo.label,source:photo.src,matrix:'',illustration:photo.illustration,
+      details:'<b>Экран 21,5″ Full HD · ролик до 10 секунд</b><br>'+frequency.map(offerEsc).join('<br>')};
+  }));
   return offerVisualPhotoPages(items,parts);
 }
 
@@ -82,9 +112,11 @@ function buildPackageComparison(comparison, parts) {
     const allGift = r.sc.every(x=>x.gift);
     const giftLine = giftCount ? '<div style="font-size:10px;color:' + "#ade4cd" + ';margin-top:4px">' +
       (allGift ? "Все экраны в подарок" : wScreen(giftCount) + " в подарок по перечню") + '</div>' : "";
-    const terms = sameMonth ? "" : '<div style="font-size:10px;color:#e3edf2;margin-top:4px">Стенды: ' +
+    const terms = (sameMonth ? "" : '<div style="font-size:10px;color:#e3edf2;margin-top:4px">Стенды: ' +
       singleOfferMonths(r.twoM ? 2 : state.standsPeriods) + ' · экраны: ' +
-      singleOfferMonths(r.twoScr ? 2 : state.screensMonths) + '</div>';
+      singleOfferMonths(r.twoScr ? 2 : state.screensMonths) + '</div>')+
+      '<div data-offer-option-specs style="font-size:10px;color:#e3edf2;line-height:1.45;margin-top:6px">Формат стендов: '+offerEsc(offerStandFormats(r.st))+
+      '<br>Экраны: '+screenPlacementLabel(r.sc)+'<br>'+offerEsc(offerScreenFrequency(state))+'</div>';
     return '<td width="50%" style="background:' + ink + ';color:white;padding:11px 14px;vertical-align:top;' +
       (i ? "border-left:1px solid #50636f" : "") + '"><div style="font-size:10px;color:#e3edf2">ВАРИАНТ ' + (i+1) +
       '</div><div style="font-size:17px;font-weight:800;margin-top:4px">' + wStend(r.standsUnits) + ' · ' +

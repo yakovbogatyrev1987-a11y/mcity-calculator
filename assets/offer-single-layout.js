@@ -115,6 +115,33 @@ function offerPriceScope(result,state=S) {
   return parts.join(' · ');
 }
 
+function offerStandFormats(rows) {
+  return [...new Set(rows.map(row=>row.fmt))].map(id=>{
+    const format=CFG.formats.find(value=>value.id===id);
+    return id+(format?' · '+format.size:'');
+  }).join('; ');
+}
+
+function offerScreenFrequency(state) {
+  const label=CFG.intensity[state.intensity].label;
+  const number=label.match(/\d[\d\s]*/);
+  const count=number?Number(number[0].replace(/\s/g,'')):0;
+  return label+' в сутки на каждом экране'+(count?' · '+fmt(count*30)+' показов за 30 дней на каждом экране':'');
+}
+
+function offerPlacementSummary(result,state=S) {
+  const {pale,line,muted}=offerPrintStyle;
+  const cells=[];
+  if(result.st.length){
+    const locations=[];
+    if(result.st.some(row=>!isSouth(row.i)))locations.push('в кабинах лифтов');
+    if(result.st.some(row=>isSouth(row.i)))locations.push('у входа в лифт');
+    cells.push('<b>Стенды: '+offerEsc(offerStandFormats(result.st))+'</b><br>Расположение: '+locations.join(' и '));
+  }
+  if(result.sc.length)cells.push('<b>Экраны 21,5″ Full HD · ролик до 10 секунд</b><br>Расположение: '+screenPlacementLabel(result.sc)+'<br>'+offerEsc(offerScreenFrequency(state)));
+  return '<table data-offer-placement-summary width="100%" style="width:100%;margin-top:10px;border-collapse:collapse;background:'+pale+';border:1px solid '+line+'"><tr>'+cells.map(text=>'<td width="'+Math.floor(100/cells.length)+'%" style="padding:9px 11px;vertical-align:top;font-size:10.5px;line-height:1.45;color:'+muted+'">'+text+'</td>').join('')+'</tr></table>';
+}
+
 function singleOfferTerms(result) {
   const {gift, muted} = offerPrintStyle;
   const prices = singleOfferOptionPrices(result);
@@ -177,13 +204,15 @@ function offerVisualPhotoPages(items, parts = {pics:""}, note = "", newPage = tr
     (note?'<div style="font-size:11px;color:'+muted+';margin:0 8px 12px">'+offerEsc(note)+'</div>':"");
   const row=group=>'<table data-offer-photo-row width="100%" style="width:100%;table-layout:fixed;border-collapse:separate;border-spacing:8px;page-break-inside:avoid;break-inside:avoid"><tr>'+group.map(item=>{
     const [w,h]=dimensions[item.source]||[1672,941],portrait=h>w;
-    const maxWidth=group.length===1?(portrait?360:one?668:520):320;
+    const groupMax=Math.min(...group.map(value=>value.maxWidth||999));
+    const maxWidth=Math.min(group.length===1?(portrait?360:one?668:520):320,groupMax);
     return '<td width="'+Math.floor(100/group.length)+'%" style="vertical-align:top;padding:0;text-align:center">'+
       '<table data-offer-photo-card width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:'+maxWidth+'px;margin:0 auto;border:1px solid '+line+';border-collapse:separate;border-spacing:0;border-radius:9px;overflow:hidden"><tr><td style="padding:0">'+
-      '<img data-offer-photo data-offer-fit-width="'+(group.length===1?Math.min(maxWidth,520):270)+'" data-offer-fit-height="800" width="'+w+'" height="'+h+'" alt="'+offerEsc(item.title)+'" src="'+item.source+'" style="display:block;width:100%;height:auto;border-radius:8px 8px 0 0">'+
+      '<img data-offer-photo data-offer-fit-width="'+(group.length===1?Math.min(maxWidth,520):Math.min(maxWidth,270))+'" data-offer-fit-height="800" width="'+w+'" height="'+h+'" alt="'+offerEsc(item.title)+'" src="'+item.source+'" style="display:block;width:100%;height:auto;border-radius:8px 8px 0 0">'+
       '</td></tr><tr><td bgcolor="'+ink+'" style="padding:9px 12px;background:'+ink+';color:white;text-align:left;font-size:12px;font-weight:700;border-radius:0 0 8px 8px">'+offerEsc(item.title)+
       (item.illustration?'<div style="font-size:9px;font-weight:400;color:#dbe5ed;margin-top:3px">Визуализация размещения</div>':"")+'</td></tr></table>'+
-      (item.matrix?'<div style="font-size:10px;color:'+muted+';margin-top:10px">Пример места на стенде</div>'+item.matrix:"")+'</td>';
+      (item.details?'<div data-offer-photo-details style="font-size:11px;line-height:1.45;color:'+muted+';padding:9px 4px 0;text-align:left">'+item.details+'</div>':'')+
+      (item.matrix?'<div data-offer-placement-diagram style="font-size:10px;color:'+muted+';margin-top:10px">Расположение объявления на стенде</div>'+item.matrix:"")+'</td>';
   }).join("")+'</tr></table>';
   const groups = [];
   for(let i=0;i<ordered.length;i+=2) groups.push(row(ordered.slice(i,i+2)));
@@ -213,12 +242,12 @@ function buildSingleOfferLayout(result, parts, date) {
   if (result.st.length && !result.sc.length) return buildStandOffer(result, parts, date);
   if (result.sc.length && !result.st.length) return buildScreenOffer(result, parts, date);
   const {ink} = offerPrintStyle;
-  const state = {intensity:S.intensity};
+  const state = offerState();
   const intro = offerPrintIntro("Реклама на стендах и экранах",
     "Стенды · " + singleOfferMonths(result.twoM ? 2 : S.standsPeriods) +
     "   /   Экраны · " + singleOfferMonths(result.twoScr ? 2 : S.screensMonths), date) +
     offerPrintMetrics([[fmt(result.standsUnits), "стендов"], [fmt(result.scUnits), "экранов"],
-      [fmt(result.totalRes), "расчётный охват, жителей"]]);
+      [fmt(result.totalRes), "расчётный охват, жителей"]])+offerPlacementSummary(result,state);
   const detail = singleOfferTerms(result);
   const price = offerPrintPrice(result);
   const separate = !offerFitsOnCover(intro + detail + price);
