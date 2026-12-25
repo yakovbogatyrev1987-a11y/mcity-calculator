@@ -130,8 +130,12 @@ function offerScreenFrequency(state) {
 }
 
 function offerScreenVisualItems(options) {
-  return screenPlacementPhotos(options.flatMap(option=>option.r.sc)).map(photo=>{
-    const selected=options.map((option,index)=>({option,index})).filter(({option})=>screenPlacementPhotos(option.r.sc).some(value=>value.kind===photo.kind));
+  const placements=screenPlacementPhotos(options.flatMap(option=>option.r.sc));
+  const residentialKinds=placements.filter(photo=>photo.kind==='lift'||photo.kind==='hall').map(photo=>photo.kind);
+  const photos=[...(residentialKinds.length?[{...SCREEN_PLACEMENT_PHOTOS.find(photo=>photo.kind==='lift'),kinds:residentialKinds}]:[]),
+    ...placements.filter(photo=>photo.kind==='business').map(photo=>({...photo,kinds:['business']}))];
+  return photos.map(photo=>{
+    const selected=options.map((option,index)=>({option,index})).filter(({option})=>screenPlacementPhotos(option.r.sc).some(value=>photo.kinds.includes(value.kind)));
     const period=option=>singleOfferMonths(option.r.twoScr||option.state.screens2m?2:option.state.screensMonths);
     const same=new Set(selected.map(({option})=>option.state.intensity+'|'+period(option))).size===1;
     const entries=same?[selected[0]]:selected;
@@ -141,8 +145,11 @@ function offerScreenVisualItems(options) {
       const count=number?Number(number[0].replace(/\s/g,'')):0;
       return (!same?'<b>Вариант '+(index+1)+'</b><br>':'')+'<strong>'+offerEsc(label)+' в сутки</strong><br>Срок размещения: '+period(option)+'<br><span style="font-size:10px">На каждом экране'+(count?' · '+fmt(count*30)+' показов за 30 дней':'')+'</span>';
     }).join('<div style="height:9px"></div>');
-    return {title:photo.label,source:photo.src,matrix:'',screen:true,placementKind:photo.kind,infoOnly:photo.kind==='hall',illustration:photo.illustration,cards:[
-      {title:'Формат показа',body:(photo.kind==='business'?'Горизонтальный видеоэкран':'Экран 21,5″ Full HD')+'<br>Видеоролик до 10 секунд'},
+    const hall=photo.kinds.includes('hall');
+    const hallNote=hall?'<div data-offer-hall-note style="font-size:10px;line-height:1.4;margin-top:8px">'+
+      (photo.kinds.includes('lift')?'* На адресах со звёздочкой экран размещается в холле.':'* Экран размещается в холле.')+' На фото — пример оборудования.</div>':'';
+    return {title:photo.label+(hall?'*':''),source:photo.src,matrix:'',screen:true,placementKind:photo.kind,illustration:photo.illustration,cards:[
+      {title:'Формат показа',body:(photo.kind==='business'?'Горизонтальный видеоэкран':'Экран 21,5″ Full HD')+'<br>Видеоролик до 10 секунд'+hallNote},
       {title:'Частота размещения',body:frequency}
     ]};
   });

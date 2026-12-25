@@ -1,6 +1,6 @@
 /* В проверенной адресной книге звёздочкой помечены экраны в холлах. */
 const SCREEN_PLACEMENT_PHOTOS = [
-  {kind:"lift", label:"Экран в лифте", src:"assets/screen-lift-kalina.jpg", illustration:true},
+  {kind:"lift", label:"Экран в лифте", src:"assets/screen-lift-barhat.jpg", illustration:true},
   {kind:"hall", label:"Экран в холле жилого дома", src:"assets/screen-hall-portrait.jpg", illustration:true},
   {kind:"business", label:"Экран в бизнес-центре", src:"assets/screen-business-portrait-v2.jpg", illustration:true}
 ];
@@ -25,5 +25,5 @@ function screenPlacementLabel(rows) {
 }
 
 function screenAddressLabel(address) {
-  return String(address).replace(/\*\s*$/, "") + (screenIsHall(address) ? " · экран в холле" : "");
+  return String(address).replace(/\*\s*$/, "") + (screenIsHall(address) ? "* · экран в холле" : "");
 }
